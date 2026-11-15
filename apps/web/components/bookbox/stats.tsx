@@ -1,0 +1,313 @@
+"use client";
+
+/**
+ * 북박스 '리딩 데이터(통계)' 탭 — 북박스 디자인(북박스.svg 하단 시안) 기준.
+ *  - 요약 카드(읽은 책 / 고른 단어 / 남긴 리뷰)
+ *  - 연간: 월별 완독 그래프 / 월간: 독서 달력(기록한 날·다 읽은 날)
+ *  - 자주 고른 단어 TOP 5, 읽은 책 목록
+ */
+import { THEMES, type ShelfEntry } from "./shelf";
+
+/** 완독 기록 한줄평에서 #태그 줄을 걷어낸 실제 리뷰 텍스트 */
+export function reviewText(note: string | null): string {
+  if (!note) return "";
+  return note
+    .split("\n")
+    .filter((line) => !/^\s*#/.test(line))
+    .join(" ")
+    .trim();
+}
+
+export type ReadingStats = {
+  books: number;
+  words: number;
+  reviews: number;
+  /** 자주 고른 단어(많이 고른 순) */
+  topWords: { word: string; count: number }[];
+};
+
+export function computeStats(books: ShelfEntry[]): ReadingStats {
+  const counts = new Map<string, number>();
+  for (const b of books) for (const w of b.myWords) counts.set(w, (counts.get(w) ?? 0) + 1);
+  const topWords = [...counts.entries()]
+    .map(([word, count]) => ({ word, count }))
+    .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, "ko"))
+    .slice(0, 5);
+  return {
+    books: books.length,
+    words: books.reduce((sum, b) => sum + b.myWords.length, 0),
+    reviews: books.filter((b) => reviewText(b.oneLineNote)).length,
+    topWords,
+  };
+}
+
+/**
+ * 관형형 단어를 연결형으로: 따뜻한→따뜻하고, 생각하게 되는→생각하게 되고, 여운이 깊은→여운이 깊고.
+ * 규칙에 안 맞는 단어는 null(호출부에서 쉼표 나열로 대체).
+ */
+function toConnective(word: string): string | null {
+  if (word.endsWith("한")) return `${word.slice(0, -1)}하고`;
+  if (word.endsWith("는") || word.endsWith("은")) return `${word.slice(0, -1)}고`;
+  if (word.endsWith("인")) return `${word.slice(0, -1)}이고`;
+  return null;
+}
+
+/** "나는 따뜻하고 생각하게 되는 책에 끌렸어요" */
+export function attractionSentence(topWords: { word: string }[]): string | null {
+  const [first, second] = topWords;
+  if (!first) return null;
+  if (!second) return `나는 ${first.word} 책에 끌렸어요`;
+  const connective = toConnective(first.word);
+  return connective
+    ? `나는 ${connective} ${second.word} 책에 끌렸어요`
+    : `나는 '${first.word}', '${second.word}' 책에 끌렸어요`;
+}
+
+/* ---------- 요약 카드 ---------- */
+function SummaryCard({ stats }: { stats: ReadingStats }) {
+  const items: [string, string][] = [
+    [`${stats.books}권`, "읽은 책"],
+    [`${stats.words}개`, "고른 단어"],
+    [`${stats.reviews}개`, "남긴 리뷰"],
+  ];
+  return (
+    <div className="grid grid-cols-3 rounded-[10px] border border-ink bg-shelfbg py-5">
+      {items.map(([value, label]) => (
+        <div key={label} className="flex flex-col items-center gap-1">
+          <span className="text-2xl font-bold text-ink">{value}</span>
+          <span className="text-xs font-medium text-muted">{label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- 연간: 월별 완독 그래프 ---------- */
+const MAX_STACK = 8;
+
+function MonthlyChart({ books, year }: { books: ShelfEntry[]; year: number }) {
+  const perMonth = Array.from({ length: 12 }, (_, m) =>
+    books.filter((b) => b.endDate?.startsWith(`${year}-${String(m + 1).padStart(2, "0")}`)).length,
+  );
+  const max = Math.max(...perMonth);
+  return (
+    <div className="mt-6">
+      <div className="flex h-[112px] items-end border-b border-[#555] pb-1">
+        {perMonth.map((count, m) => {
+          const shown = Math.min(count, MAX_STACK);
+          const best = count > 0 && count === max;
+          return (
+            <div key={m} className="flex flex-1 flex-col-reverse items-center gap-[3px]">
+              {Array.from({ length: shown }).map((_, i) => (
+                <span
+                  key={i}
+                  className={`h-[9px] w-4 rounded-[2px] border border-ink ${best ? "bg-point" : "bg-[#D9D9D9]"}`}
+                />
+              ))}
+              {count > MAX_STACK && <span className="text-[9px] font-bold text-ink">+{count - MAX_STACK}</span>}
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-1.5 flex">
+        {perMonth.map((_, m) => (
+          <span key={m} className="flex-1 text-center text-[10px] font-medium text-ink">
+            {m + 1}월
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- 월간: 독서 달력 ---------- */
+function ReadingCalendar({
+  year,
+  month,
+  books,
+  noteDates,
+}: {
+  year: number;
+  month: number;
+  books: ShelfEntry[];
+  /** 혼자 북톡을 남긴 날짜(YYYY-MM-DD) */
+  noteDates: Set<string>;
+}) {
+  const prefix = `${year}-${String(month).padStart(2, "0")}`;
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const firstWeekday = new Date(year, month - 1, 1).getDay();
+  const doneDays = new Set(books.filter((b) => b.endDate?.startsWith(prefix)).map((b) => Number(b.endDate!.slice(8, 10))));
+  const noteDays = new Set(
+    [...noteDates].filter((d) => d.startsWith(prefix)).map((d) => Number(d.slice(8, 10))),
+  );
+  const activeCount = new Set([...doneDays, ...noteDays]).size;
+
+  const cells: (number | null)[] = [
+    ...Array.from({ length: firstWeekday }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
+
+  return (
+    <section className="mt-10">
+      <h3 className="text-lg font-bold text-ink">독서 달력</h3>
+      <p className="mt-3 text-right text-xs font-medium text-muted">
+        {daysInMonth}일 중 {activeCount}일
+      </p>
+      <div className="mt-2 grid grid-cols-7 gap-y-2 text-center">
+        {["일", "월", "화", "수", "목", "금", "토"].map((d) => (
+          <span key={d} className="pb-1 text-[11px] font-medium text-muted">
+            {d}
+          </span>
+        ))}
+        {cells.map((day, i) => {
+          if (day === null) return <span key={`e${i}`} />;
+          const done = doneDays.has(day);
+          const noted = noteDays.has(day);
+          return (
+            <span key={day} className="flex justify-center">
+              <span
+                className={`flex h-8 w-8 items-center justify-center rounded-full text-xs ${
+                  done
+                    ? "border border-ink bg-[#F6EE96] font-bold text-ink"
+                    : noted
+                      ? "border border-ink bg-[#E9E4DA] font-bold text-ink"
+                      : "text-muted"
+                }`}
+              >
+                {day}
+              </span>
+            </span>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex items-center gap-3 text-[11px] font-medium text-muted">
+        <span className="flex items-center gap-1">
+          <span className="h-3 w-3 rounded-full border border-ink bg-[#E9E4DA]" /> 기록한 날
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="h-3 w-3 rounded-full border border-ink bg-[#F6EE96]" /> 다 읽은 날
+        </span>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- 자주 고른 단어 ---------- */
+function TopWords({ topWords }: { topWords: ReadingStats["topWords"] }) {
+  const sentence = attractionSentence(topWords);
+  const max = topWords[0]?.count ?? 1;
+  return (
+    <section className="mt-10">
+      {sentence && <h3 className="text-lg font-bold leading-snug text-ink">{sentence}</h3>}
+      <p className="mt-4 text-sm font-medium text-ink-soft">자주 고른 단어</p>
+      {topWords.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">완독할 때 고른 단어가 여기에 모여요.</p>
+      ) : (
+        <ol className="mt-3 flex flex-col gap-5">
+          {topWords.map(({ word, count }, i) => (
+            <li key={word}>
+              <div className="flex items-baseline justify-between text-base text-ink">
+                <span>
+                  <span className="mr-2 font-bold">{i + 1}</span>
+                  {word}
+                </span>
+                <span className="font-medium">{count}회</span>
+              </div>
+              <div className="mt-2 ml-6 h-[7px] rounded-full bg-[#EEEEEE]">
+                <div
+                  className={`h-full rounded-full ${i === 0 ? "bg-ink-pure" : "bg-[#7A7A7A]"}`}
+                  style={{ width: `${(count / max) * 100}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+/* ---------- 읽은 책 ---------- */
+function ReadBooks({ books }: { books: ShelfEntry[] }) {
+  const colors = THEMES["파스텔"].spines;
+  // 최근 완독이 위로
+  const list = [...books].sort((a, b) => (b.endDate ?? "").localeCompare(a.endDate ?? ""));
+  return (
+    <section className="mt-10">
+      <h3 className="text-lg font-bold text-ink">읽은 책</h3>
+      <ul className="mt-3">
+        {list.map((book, i) => (
+          <li key={book.key} className="flex gap-3 border-b border-[#EEEEEE] py-3 last:border-b-0">
+            {book.coverImageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={book.coverImageUrl} alt="" className="h-14 w-10 shrink-0 rounded-[3px] border border-[#DDD] object-cover" />
+            ) : (
+              <span
+                aria-hidden
+                className="h-14 w-10 shrink-0 rounded-[3px] border border-[#DDD]"
+                style={{ backgroundColor: colors[i % colors.length] }}
+              />
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="truncate text-sm font-bold text-ink">{book.title}</p>
+                {book.endDate && (
+                  <span className="shrink-0 text-[11px] font-medium text-muted">
+                    {book.endDate.slice(5, 7)}.{book.endDate.slice(8, 10)} 완독
+                  </span>
+                )}
+              </div>
+              {book.myWords.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {book.myWords.map((w) => (
+                    <span key={w} className="rounded-full border border-ink px-2 py-0.5 text-[10px] font-medium text-ink">
+                      {w}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/* ---------- 탭 본문 ---------- */
+export function ReadingDataView({
+  granularity,
+  year,
+  month,
+  books,
+  noteDates,
+}: {
+  granularity: "연간" | "월간";
+  year: number;
+  month: number;
+  books: ShelfEntry[];
+  noteDates: Set<string>;
+}) {
+  const stats = computeStats(books);
+  return (
+    <div className="mt-5">
+      <SummaryCard stats={stats} />
+
+      {granularity === "연간" ? (
+        <section className="mt-10">
+          <h3 className="text-lg font-bold leading-snug text-ink">
+            {year}년에는
+            <br />
+            {stats.books > 0 ? `${stats.books}권의 책과 놀았어요!` : "아직 완독한 책이 없어요"}
+          </h3>
+          <MonthlyChart books={books} year={year} />
+        </section>
+      ) : (
+        <ReadingCalendar year={year} month={month} books={books} noteDates={noteDates} />
+      )}
+
+      <TopWords topWords={stats.topWords} />
+      {books.length > 0 && <ReadBooks books={books} />}
+    </div>
+  );
+}

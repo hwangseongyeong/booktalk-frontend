@@ -38,6 +38,10 @@ const config: Config = {
         accent: {
           DEFAULT: "#3700FF", // 후보 액센트 — 기본 미사용
         },
+        point: "#F7EF82", // 노란 포인트(주요 버튼·강조) — 홈/북박스 디자인
+        surface: "#F5F5F5", // 홈 카드·배너 회색 배경
+        shelfbg: "#FBFAF7", // 북박스 책장/통계 카드 배경(따뜻한 아이보리)
+        label: "#757272", // 헤더 아이콘 하단 라벨
       },
       fontFamily: {
         sans: [

@@ -326,15 +326,14 @@ export function BooksStackIcon({ size = 48, ...props }: IconProps) {
 }
 
 /* ---------- 알림 ---------- */
+/** 알림 종 — 홈화면 디자인(홈화면.svg)의 종 아이콘 패스를 24 그리드로 옮긴 것 */
 export function BellIcon({ size = 26, ...props }: IconProps) {
   return (
-    <svg width={size} height={size} viewBox="0 0 26 26" fill="none" aria-hidden {...props}>
-      <path d="M13 4 C9.1 4 6 7.1 6 11 L6 17 L4 19 L22 19 L20 17 L20 11 C20 7.1 16.9 4 13 4 Z"
-        stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M10.5 19 C10.5 20.4 11.6 21.5 13 21.5 C14.4 21.5 15.5 20.4 15.5 19"
-        stroke="currentColor" strokeWidth={2} strokeLinecap="round" />
-      <line x1="19" y1="5" x2="22" y2="3" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
-      <line x1="21" y1="8" x2="24" y2="7" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden {...props}>
+      <g stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M18 8 A6 6 0 0 0 6 8 C6 15 3 17 3 17 H21 C21 17 18 15 18 8 Z" />
+        <path d="M13.73 21 A2 2 0 0 1 10.27 21" />
+      </g>
     </svg>
   );
 }

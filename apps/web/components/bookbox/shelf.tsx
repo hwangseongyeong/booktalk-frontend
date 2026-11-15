@@ -1,0 +1,241 @@
+"use client";
+
+/**
+ * 북박스 책장 시각화 — 가로쌓기(책꽂이) / 세로쌓기(눕혀 쌓기) / 펼치기(표지).
+ * 색감 팔레트·라인 스타일은 북박스 디자인(북박스.svg '색감' 시안) 기준.
+ * 디자이너 메모: 색감은 아직 임시 — 확정되면 THEMES 값만 바꾸면 된다.
+ */
+import type { ReadingRecord } from "@booktalk/api-client";
+
+export type ColorTheme = "모노톤" | "파스텔" | "컬러";
+export type ViewMode = "가로" | "세로" | "펼치기";
+
+type Theme = {
+  /** 책등 색 — 책 순서대로 돌려 쓴다 */
+  spines: string[];
+  /** 북엔드(책 양옆 받침) */
+  bookend: string;
+  /** 선반/바닥 */
+  shelf: string;
+};
+
+export const THEMES: Record<ColorTheme, Theme> = {
+  "모노톤": {
+    spines: ["#E7E7E7", "#BFBFBF", "#D6D6D6", "#FDFDFD", "#C3C3C3"],
+    bookend: "#D9D9D9",
+    shelf: "#E0E0E0",
+  },
+  "파스텔": {
+    spines: ["#F7CF87", "#FFFEAC", "#FFFDE8", "#D8EAF6", "#E0F3C7", "#FFE1FC"],
+    bookend: "#DFBD8B",
+    shelf: "#DFBD8B",
+  },
+  "컬러": {
+    spines: ["#A79ABB", "#E3B0C6", "#716387", "#E7D36D", "#D7AF9A", "#B3DD91", "#BE529E", "#64CCE5"],
+    bookend: "#DFBD8B",
+    shelf: "#DFBD8B",
+  },
+};
+
+/** 어두운 책등(컬러 팔레트의 진한 보라 등)에는 흰 글자를 쓴다. */
+export function spineTextColor(bg: string) {
+  const n = parseInt(bg.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b < 140 ? "#FFFFFF" : "#1E1E1E";
+}
+
+export function hashSeed(seed: string) {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+  return Math.abs(hash);
+}
+
+export type ShelfEntry = {
+  key: string;
+  title: string;
+  author: string | null;
+  publisher: string | null;
+  coverImageUrl: string | null;
+  myWords: string[];
+  genres: string[];
+  oneLineNote: string | null;
+  endDate: string | null;
+};
+
+export function toShelfEntry(record: ReadingRecord): ShelfEntry {
+  return {
+    key: String(record.id),
+    title: record.book.title,
+    author: record.book.author,
+    publisher: record.book.publisher,
+    coverImageUrl: record.book.coverImageUrl,
+    myWords: record.myWords,
+    genres: record.genres,
+    oneLineNote: record.oneLineNote,
+    endDate: record.endDate,
+  };
+}
+
+/* ---------- 책등 치수(공유 이미지 생성에서도 같은 값을 쓴다) ---------- */
+// 10권 + 북엔드가 모바일 카드 폭(약 320px)에 들어가도록 잡은 폭
+export const SPINE_WIDTH = 24;
+export function spineHeight(title: string) {
+  return 150 + (hashSeed(title) % 4) * 12; // 150~186
+}
+export function spineTitle(title: string, height: number) {
+  const maxChars = Math.min(12, Math.max(8, Math.floor((height - 44) / 11)));
+  return title.length > maxChars ? `${title.slice(0, maxChars - 1)}…` : title;
+}
+/** 가운데 한 권만 살짝 기울인다(디자인: 두 권이 기대어 있는 느낌). */
+export function isTilted(index: number, count: number) {
+  return count > 2 && (index === Math.floor(count / 2) - 1 || index === count - 1);
+}
+export const TILT_DEG = 4;
+
+/* ---------- 세워둔 책등 ---------- */
+function BookSpine({ book, color, tilt }: { book: ShelfEntry; color: string; tilt: boolean }) {
+  const height = spineHeight(book.title);
+  const ink = spineTextColor(color);
+  return (
+    <div
+      title={book.title}
+      className="flex shrink-0 origin-bottom-left flex-col items-center justify-between overflow-hidden rounded-[3px] border border-ink py-2"
+      style={{
+        width: SPINE_WIDTH,
+        height,
+        backgroundColor: color,
+        color: ink,
+        transform: tilt ? `rotate(${TILT_DEG}deg)` : undefined,
+        // 기운 책 윗부분이 옆 책을 덮지 않도록 오른쪽에 여백
+        marginRight: tilt ? Math.ceil(height * Math.sin((TILT_DEG * Math.PI) / 180)) : undefined,
+      }}
+    >
+      <span className="flex flex-col items-center leading-[1.1]">
+        {Array.from(spineTitle(book.title, height).replace(/\s/g, "")).map((char, i) => (
+          <span key={i} className="text-[10px] font-bold">
+            {char}
+          </span>
+        ))}
+      </span>
+      {book.publisher && (
+        <span className="flex flex-col items-center leading-[1.05] opacity-80">
+          {Array.from(book.publisher.slice(0, 2)).map((char, i) => (
+            <span key={i} className="text-[7px] font-bold">
+              {char}
+            </span>
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Bookend({ color }: { color: string }) {
+  return (
+    <span
+      aria-hidden
+      className="h-[92px] w-3 shrink-0 self-end rounded-t-full border border-b-0 border-ink"
+      style={{ backgroundColor: color }}
+    />
+  );
+}
+
+function ShelfBoard({ color }: { color: string }) {
+  return <div className="relative z-10 h-2.5 w-full border border-ink" style={{ backgroundColor: color }} />;
+}
+
+/* ---------- 가로쌓기(책꽂이) ---------- */
+export function ShelfView({ books, theme }: { books: ShelfEntry[]; theme: Theme }) {
+  return (
+    <div>
+      <div className="flex items-end justify-center gap-0.5">
+        <Bookend color={theme.bookend} />
+        {books.map((book, i) => (
+          <BookSpine
+            key={book.key}
+            book={book}
+            color={theme.spines[i % theme.spines.length]}
+            tilt={isTilted(i, books.length)}
+          />
+        ))}
+        <Bookend color={theme.bookend} />
+      </div>
+      <ShelfBoard color={theme.shelf} />
+    </div>
+  );
+}
+
+/* ---------- 세로쌓기(눕혀 쌓기) ---------- */
+const STACK_OFFSETS = [0, 0, -6, 8, 0, -10, 5, 0, 10, -4];
+
+function FlatBook({ book, color }: { book: ShelfEntry; color: string }) {
+  const width = 160 + (hashSeed(book.title) % 4) * 14; // 160~202
+  const offset = STACK_OFFSETS[hashSeed(`${book.key}-off`) % STACK_OFFSETS.length];
+  return (
+    <div
+      title={book.title}
+      className="flex h-[26px] items-center rounded-[3px] border border-ink px-2.5"
+      style={{
+        width,
+        backgroundColor: color,
+        color: spineTextColor(color),
+        transform: offset ? `translateX(${offset}px)` : undefined,
+      }}
+    >
+      <span className="truncate text-[11px] font-bold">{book.title}</span>
+      <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-[7px] font-bold opacity-80">
+        {book.author && <span className="max-w-[48px] truncate">{book.author}</span>}
+        {book.publisher && <span className="max-w-[40px] truncate">{book.publisher}</span>}
+      </span>
+    </div>
+  );
+}
+
+export function StackView({ books, theme }: { books: ShelfEntry[]; theme: Theme }) {
+  return (
+    <div>
+      {/* 먼저 읽은 책이 맨 아래에 깔리도록 역순으로 쌓는다 */}
+      <div className="mb-1 flex flex-col-reverse items-center gap-1">
+        {books.map((book, i) => (
+          <FlatBook key={book.key} book={book} color={theme.spines[i % theme.spines.length]} />
+        ))}
+      </div>
+      <ShelfBoard color={theme.shelf} />
+    </div>
+  );
+}
+
+/* ---------- 펼치기(표지) — 삐뚤빼뚤한 느낌으로 배치 ---------- */
+const GRID_TILTS = [-3, 2, 4, -2, 1, -4, 3, -1, 2, -3];
+const GRID_SHIFTS = [0, 6, -4, 8, -6, 2, -2, 6, 0, -5];
+
+export function GridView({ books, theme }: { books: ShelfEntry[]; theme: Theme }) {
+  return (
+    <div className={`grid gap-x-3 gap-y-4 py-2 ${books.length > 6 ? "grid-cols-4" : "grid-cols-3"}`}>
+      {books.map((book, i) => {
+        const style = {
+          transform: `translateY(${GRID_SHIFTS[i % GRID_SHIFTS.length]}px) rotate(${GRID_TILTS[i % GRID_TILTS.length]}deg)`,
+        };
+        const cls = "aspect-[3/4] w-full rounded-[3px] border border-ink";
+        return (
+          <div key={book.key} style={style}>
+            {book.coverImageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={book.coverImageUrl} alt={book.title} title={book.title} className={`${cls} object-cover`} />
+            ) : (
+              <div
+                title={book.title}
+                className={`${cls} flex items-center justify-center p-2 text-center`}
+                style={{ backgroundColor: theme.spines[i % theme.spines.length], color: spineTextColor(theme.spines[i % theme.spines.length]) }}
+              >
+                <span className="line-clamp-4 text-[11px] font-bold leading-tight">{book.title}</span>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

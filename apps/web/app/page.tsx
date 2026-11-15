@@ -5,15 +5,29 @@ import { useEffect, useState, type ReactNode } from "react";
 import { apiClient, resolveAssetUrl, type ReadingRecord } from "@booktalk/api-client";
 import { useRequireAuth } from "../lib/useRequireAuth";
 import { BottomNav } from "../components/bottom-nav";
+import { NotifyAndAddBookActions } from "../components/header-actions";
 import {
   ArticleIcon,
-  BellIcon,
   ChevronRightIcon,
   LibraryIcon,
   MegaphoneIcon,
   PencilIcon,
-  ReaderIllustration,
 } from "../components/icons";
+
+/** 책 읽는 캐릭터(홈화면 디자인 이미지). */
+function ReaderCharacter({ size }: { size: number }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/images/reader-character.png"
+      alt=""
+      width={size}
+      height={size}
+      style={{ width: size, height: size }}
+      className="shrink-0"
+    />
+  );
+}
 
 // 완독 기록의 한줄평에는 완독 처리 시 선택한 키워드가 #태그 줄로 함께 저장된다.
 // '나의 리뷰' 섹션에서는 태그 줄을 걸러 실제 한줄평만 보여준다.
@@ -40,56 +54,21 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
-/** 진행 중 카드의 도서 표지(표지 없으면 책등 → 색상 폴백). */
+/** 진행 중 카드의 도서 표지(표지 없으면 책등 → 회색 자리표시). */
 function BookCover({ book }: { book: ReadingRecord["book"] }) {
   const image = book.coverImageUrl ?? resolveAssetUrl(book.spineImageUrl);
+  const cls = "h-[88px] w-16 shrink-0 rounded-md border border-ink";
   if (image) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={image}
-        alt={book.title}
-        className="h-28 w-20 shrink-0 rounded-md object-cover"
-      />
+      <img src={image} alt={book.title} className={`${cls} object-cover`} />
     );
   }
-  return (
-    <div
-      className="flex h-28 w-20 shrink-0 items-center justify-center rounded-md p-2 text-center"
-      style={{ backgroundColor: book.primaryColor ?? "#8B5E3C" }}
-    >
-      <span className="line-clamp-4 text-[11px] font-bold leading-tight text-white">{book.title}</span>
-    </div>
-  );
+  return <div aria-hidden className={`${cls} bg-[#D9D9D9]`} />;
 }
 
-/** 헤더 우상단 아이콘 버튼 (아이콘 + 작은 라벨). href 없으면 준비 중 처리. */
-function HeaderAction({
-  label,
-  href,
-  children,
-}: {
-  label: string;
-  href?: string;
-  children: ReactNode;
-}) {
-  const inner = (
-    <>
-      {children}
-      <span className="text-[10px] font-bold leading-none">{label}</span>
-    </>
-  );
-  const cls = "flex flex-col items-center gap-1 text-ink";
-  return href ? (
-    <Link href={href} aria-label={label} className={cls}>
-      {inner}
-    </Link>
-  ) : (
-    <button type="button" aria-label={label} className={`${cls} opacity-40`} disabled>
-      {inner}
-    </button>
-  );
-}
+/** 홈 카드 안의 얇은 테두리 알약 버튼 */
+const THIN_PILL = "inline-flex items-center justify-center rounded-full border border-ink text-sm font-bold text-ink";
 
 /** 둘러보기 타일. href 없으면 준비 중(흐리게, 비활성). */
 function ExploreTile({
@@ -167,14 +146,7 @@ export default function HomePage() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.png" alt="text42" width={132} style={{ width: 132 }} className="mt-1 h-auto" />
         <div className="flex items-center gap-5">
-          {/* 알림 화면은 준비 중 — 디자인상 자리만 둔다 */}
-          <HeaderAction label="알림">
-            <BellIcon size={24} />
-          </HeaderAction>
-          <HeaderAction label="책등록" href="/books">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/book-add.png" alt="" className="h-8 w-auto" />
-          </HeaderAction>
+          <NotifyAndAddBookActions />
         </div>
       </header>
 
@@ -195,40 +167,45 @@ export default function HomePage() {
         {loading ? (
           <p className="mt-4 text-sm text-muted">불러오는 중...</p>
         ) : reading.length === 0 ? (
-          <div className="mt-4 flex items-center justify-between gap-2 overflow-hidden rounded-card bg-fill p-5">
+          <div className="mt-4 flex items-center justify-between gap-2 overflow-hidden rounded-card bg-surface p-5">
             <div>
               <p className="text-sm font-bold leading-relaxed text-ink">
-                지금 읽고 있는 책이 없어요
+                아직 읽는 책이 없어요.
                 <br />
-                첫 책을 등록하고 기록을 시작해요
+                등록하고 기록을 시작해요.
               </p>
-              <Link
-                href="/books"
-                className="mt-4 inline-block rounded-full border-bold border-line bg-paper px-5 py-2.5 text-sm font-bold text-ink"
-              >
+              <Link href="/books" className={`${THIN_PILL} mt-4 bg-point px-5 py-2.5`}>
                 + 책 등록하기
               </Link>
             </div>
-            <ReaderIllustration size={104} className="shrink-0 text-ink [--illust-paper:#F1F0EB]" />
+            <ReaderCharacter size={104} />
           </div>
         ) : (
           <div className="mt-4 flex flex-col gap-4">
             {reading.map((record) => (
-              <div
-                key={record.id}
-                className="flex items-center gap-4 rounded-card bg-fill p-5"
-              >
-                <BookCover book={record.book} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xl font-bold text-ink">{record.book.title}</p>
-                  {record.book.author && (
-                    <p className="mt-0.5 truncate text-sm text-muted">{record.book.author}</p>
-                  )}
+              <div key={record.id} className="rounded-card bg-surface p-5">
+                <div className="flex items-start gap-4">
+                  <BookCover book={record.book} />
+                  <div className="min-w-0 flex-1 pt-1">
+                    <p className="line-clamp-2 text-base font-bold text-ink">{record.book.title}</p>
+                    {record.book.author && (
+                      <p className="mt-1 truncate text-xs font-medium text-ink-soft">{record.book.author}</p>
+                    )}
+                  </div>
+                  <ReaderCharacter size={84} />
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <Link
+                    href={`/community/record?bookId=${record.book.id}`}
+                    className={`${THIN_PILL} bg-point py-2.5`}
+                  >
+                    기록하기
+                  </Link>
                   <Link
                     href={`/records/${record.id}/complete`}
-                    className="mt-3 inline-block rounded-full bg-ink px-5 py-2 text-sm font-bold text-paper-pure"
+                    className={`${THIN_PILL} bg-paper-pure py-2.5`}
                   >
-                    완독하기
+                    완독
                   </Link>
                 </div>
               </div>
@@ -240,15 +217,15 @@ export default function HomePage() {
       {/* 혼자 북톡 유도 배너 (추후 광고 영역) */}
       <Link
         href="/community/record"
-        className="mt-6 flex items-center gap-4 rounded-card bg-[#FCEF9C] p-5"
+        className="mt-6 flex items-center gap-4 rounded-card bg-surface p-5"
       >
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-bold border-line bg-paper text-ink">
-          <PencilIcon size={24} />
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-ink bg-paper-pure text-ink">
+          <PencilIcon size={20} />
         </span>
         <p className="flex-1 text-sm font-bold leading-snug text-ink">
-          감동받은 문장, 혼자 북톡에
+          마음에 남은 문장,
           <br />
-          필사해보는 건 어때요?!
+          북톡에 옮겨 적어볼까요?!
         </p>
         <ChevronRightIcon size={22} className="shrink-0 text-ink" />
       </Link>
@@ -276,10 +253,7 @@ export default function HomePage() {
           <div className="mt-4 flex flex-col items-center gap-2 rounded-card border-bold border-dashed border-muted-light bg-paper px-6 py-10 text-center">
             <p className="text-base font-bold text-ink">아직 남긴 리뷰가 없어요</p>
             <p className="text-sm font-medium text-muted">완독한 책의 짧은 한 줄 리뷰를 남겨보세요</p>
-            <Link
-              href="/shelf"
-              className="mt-4 inline-block rounded-full border-bold border-line bg-paper px-5 py-2.5 text-sm font-bold text-ink"
-            >
+            <Link href="/shelf" className={`${THIN_PILL} mt-4 bg-paper-pure px-6 py-2.5`}>
               리뷰 쓰기
             </Link>
           </div>

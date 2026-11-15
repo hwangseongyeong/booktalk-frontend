@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { apiClient, authStorage, resolveAssetUrl, type ReadingRecord } from "@booktalk/api-client";
 import { useRequireAuth } from "../../lib/useRequireAuth";
 import {
-  BellIcon,
   ClosedBookIcon,
   KebabIcon,
   OpenBookIcon,
@@ -15,6 +14,7 @@ import {
   TrashIcon,
 } from "../../components/icons";
 import { BottomNav } from "../../components/bottom-nav";
+import { HEADER_ICON_SIZE, HeaderAction, NotifyAndAddBookActions } from "../../components/header-actions";
 
 // ---------- 색상 폴백 ----------
 const FALLBACK_COLORS = ["#8B5E3C", "#4A6C6F", "#7A6C5D", "#5B6B8C", "#8C5B6B", "#6B8C5B", "#8C7A5B", "#5B7A8C"];
@@ -306,45 +306,6 @@ function WishlistCard({
   );
 }
 
-/** 헤더 우상단 아이콘 버튼 (아이콘 + 작은 라벨). href/onClick 없으면 준비 중. */
-function HeaderAction({
-  label,
-  href,
-  onClick,
-  children,
-}: {
-  label: string;
-  href?: string;
-  onClick?: () => void;
-  children: ReactNode;
-}) {
-  const inner = (
-    <>
-      {children}
-      <span className="text-[10px] font-bold leading-none">{label}</span>
-    </>
-  );
-  const cls = "flex flex-col items-center gap-1 text-ink";
-  if (href) {
-    return (
-      <Link href={href} aria-label={label} className={cls}>
-        {inner}
-      </Link>
-    );
-  }
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      disabled={!onClick}
-      className={`${cls} ${onClick ? "" : "opacity-40"}`}
-    >
-      {inner}
-    </button>
-  );
-}
-
 // ---------- 메인 페이지 ----------
 export default function ShelfPage() {
   const ready = useRequireAuth();
@@ -475,16 +436,9 @@ export default function ShelfPage() {
         <h1 className="text-3xl font-bold tracking-tight text-ink">북로그</h1>
         <div className="flex items-center gap-4">
           <HeaderAction label="공유하기" onClick={handleShare}>
-            <ShareIcon size={24} />
+            <ShareIcon size={HEADER_ICON_SIZE} />
           </HeaderAction>
-          {/* 알림 화면은 준비 중 — 디자인상 자리만 둔다 */}
-          <HeaderAction label="알림">
-            <BellIcon size={24} />
-          </HeaderAction>
-          <HeaderAction label="책등록" href="/books">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/book-add.png" alt="" className="h-8 w-auto" />
-          </HeaderAction>
+          <NotifyAndAddBookActions />
         </div>
       </header>
 
