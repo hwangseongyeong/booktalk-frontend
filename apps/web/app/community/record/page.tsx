@@ -68,7 +68,7 @@ function RecordWriteInner() {
     }
   }, [hydrated, content, bookId, imageUrl]);
 
-  // 기록에 연결할 수 있는 책 후보 — 내가 읽고 있는/읽은 책
+  // 기록에 연결할 수 있는 책 후보 — 내가 읽고 있는 책만
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
@@ -76,7 +76,7 @@ function RecordWriteInner() {
       .getMyReadingRecords()
       .then((list) => {
         if (cancelled) return;
-        setBooks(list.filter((r) => r.status !== "WISHLIST"));
+        setBooks(list.filter((r) => r.status === "READING"));
       })
       .catch(() => {
         /* 책 목록은 선택 사항이라 실패해도 작성은 가능 */
