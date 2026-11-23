@@ -57,7 +57,7 @@ function Stars({ rating }: { rating: number }) {
 /** 진행 중 카드의 도서 표지(표지 없으면 책등 → 회색 자리표시). */
 function BookCover({ book }: { book: ReadingRecord["book"] }) {
   const image = book.coverImageUrl ?? resolveAssetUrl(book.spineImageUrl);
-  const cls = "h-[88px] w-16 shrink-0 rounded-md border border-ink";
+  const cls = "h-[140px] w-[104px] shrink-0 rounded-md border border-ink";
   if (image) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
@@ -184,29 +184,29 @@ export default function HomePage() {
           <div className="mt-4 flex flex-col gap-4">
             {reading.map((record) => (
               <div key={record.id} className="rounded-card bg-surface p-5">
-                <div className="flex items-start gap-4">
+                <div className="flex gap-4">
                   <BookCover book={record.book} />
-                  <div className="min-w-0 flex-1 pt-1">
+                  <div className="flex min-w-0 flex-1 flex-col">
                     <p className="line-clamp-2 text-base font-bold text-ink">{record.book.title}</p>
                     {record.book.author && (
                       <p className="mt-1 truncate text-xs font-medium text-ink-soft">{record.book.author}</p>
                     )}
+                    {/* 표지를 키운 대신 버튼은 작은 알약으로 — 표지 아래쪽에 맞춰 정렬 */}
+                    <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                      <Link
+                        href={`/community/record?bookId=${record.book.id}`}
+                        className={`${THIN_PILL} bg-point px-5 py-2`}
+                      >
+                        기록하기
+                      </Link>
+                      <Link
+                        href={`/records/${record.id}/complete`}
+                        className={`${THIN_PILL} bg-paper-pure px-5 py-2`}
+                      >
+                        완독
+                      </Link>
+                    </div>
                   </div>
-                  <ReaderCharacter size={84} />
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <Link
-                    href={`/community/record?bookId=${record.book.id}`}
-                    className={`${THIN_PILL} bg-point py-2.5`}
-                  >
-                    기록하기
-                  </Link>
-                  <Link
-                    href={`/records/${record.id}/complete`}
-                    className={`${THIN_PILL} bg-paper-pure py-2.5`}
-                  >
-                    완독
-                  </Link>
                 </div>
               </div>
             ))}
@@ -262,7 +262,7 @@ export default function HomePage() {
             {completed.map((record) => {
               const review = reviewText(record.oneLineNote);
               return (
-                <div key={record.id} className="rounded-card bg-fill p-5">
+                <div key={record.id} className="rounded-card bg-surface p-5">
                   <p className="text-base font-bold text-ink">{record.book.title}</p>
                   <p className="mt-1 text-sm text-muted">
                     완독일 {record.endDate}
@@ -274,7 +274,7 @@ export default function HomePage() {
                       {record.myWords.map((word) => (
                         <span
                           key={word}
-                          className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700"
+                          className="rounded-full border border-ink bg-paper-pure px-3 py-1 text-xs font-medium text-ink"
                         >
                           {word}
                         </span>

@@ -6,7 +6,6 @@ import {
   BubbleIcon,
   PaperPlaneIcon,
   PencilIcon,
-  ReaderIllustration,
 } from "../../components/icons";
 import { PillButton, ScreenShell } from "../../components/ui";
 
@@ -14,7 +13,7 @@ const ONBOARDING_KEY = "booktalk_onboarding_done";
 const PROVIDERS: OAuthProviderKey[] = ["kakao", "naver", "google"];
 
 // 로고(TEXT42 워드마크)는 이름·태그라인을 모두 포함한 완성형이라 별도 텍스트 없이 이미지만 쓴다.
-// 로고 배경이 앱 배경(bg-paper #FAF9F5)과 같은 미색이라 화면에 자연스럽게 얹힌다.
+// 로고 png는 배경이 투명이라 어떤 화면 배경 위에도 자연스럽게 얹힌다.
 function Wordmark({ width = 220 }: { width?: number }) {
   return (
     <div className="flex flex-col items-center">
@@ -78,14 +77,21 @@ function LoginScreen() {
       footer={
         <>
           {PROVIDERS.map((provider) => (
-            <PillButton key={provider} href={buildAuthorizeUrl(provider)}>
+            <PillButton key={provider} variant="outline" href={buildAuthorizeUrl(provider)}>
               {OAUTH_LABELS[provider]}로 로그인
             </PillButton>
           ))}
         </>
       }
     >
-      <ReaderIllustration size={192} className="text-ink" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/reader-character.png"
+        alt=""
+        width={200}
+        style={{ width: 200 }}
+        className="h-auto"
+      />
       <p className="text-sm font-medium leading-relaxed text-muted">
         소셜 계정으로 로그인하고
         <br />내 서재를 만들어보세요

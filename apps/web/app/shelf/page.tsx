@@ -7,14 +7,11 @@ import { apiClient, authStorage, resolveAssetUrl, type ReadingRecord } from "@bo
 import { useRequireAuth } from "../../lib/useRequireAuth";
 import {
   ClosedBookIcon,
-  KebabIcon,
   OpenBookIcon,
-  ShareIcon,
   StackedBooksIcon,
-  TrashIcon,
 } from "../../components/icons";
 import { BottomNav } from "../../components/bottom-nav";
-import { HEADER_ICON_SIZE, HeaderAction, NotifyAndAddBookActions } from "../../components/header-actions";
+import { NotifyAndAddBookActions } from "../../components/header-actions";
 
 // ---------- 색상 폴백 ----------
 const FALLBACK_COLORS = ["#8B5E3C", "#4A6C6F", "#7A6C5D", "#5B6B8C", "#8C5B6B", "#6B8C5B", "#8C7A5B", "#5B7A8C"];
@@ -131,7 +128,7 @@ function ReviewList({ books }: { books: ShelfEntry[] }) {
       {books.map((book) => {
         const review = reviewText(book.oneLineNote);
         return (
-          <div key={book.key} className="rounded-card bg-fill p-5">
+          <div key={book.key} className="rounded-card bg-surface p-5">
             <p className="text-base font-bold text-ink">{book.title}</p>
             <p className="mt-1 text-sm text-muted">
               완독일 {book.endDate ?? "-"}
@@ -141,7 +138,7 @@ function ReviewList({ books }: { books: ShelfEntry[] }) {
             {book.myWords.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {book.myWords.map((word) => (
-                  <span key={word} className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+                  <span key={word} className="rounded-full border border-ink bg-paper-pure px-3 py-1 text-xs font-medium text-ink">
                     {word}
                   </span>
                 ))}
@@ -191,61 +188,44 @@ function ShelfEmptyState({ tab }: { tab: ShelfTab }) {
   );
 }
 
-/** 독서중 카드: 표지 + 더보기(삭제) 메뉴 + 제목/저자 + '다 읽었어요'. */
+/** 독서중 카드: 표지 + 제목/저자 + '다 읽었어요' / 삭제(✕). */
 function ReadingBookCard({
   book,
-  menuOpen,
-  onToggleMenu,
   onDelete,
   deleting,
 }: {
   book: ShelfEntry;
-  menuOpen: boolean;
-  onToggleMenu: () => void;
   onDelete: () => void;
   deleting: boolean;
 }) {
   const completeHref = `/records/${book.key}/complete`;
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative">
-        <Link href={completeHref} aria-label={book.title}>
-          <Cover book={book} />
-        </Link>
-        {/* 더보기(삭제) */}
-        <button
-          type="button"
-          onClick={onToggleMenu}
-          aria-label="더보기"
-          aria-expanded={menuOpen}
-          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-paper-pure text-ink shadow-[0_1px_4px_rgba(0,0,0,0.18)]"
-        >
-          <KebabIcon size={18} />
-        </button>
-        {menuOpen && (
-          <div className="absolute right-2 top-11 z-20 overflow-hidden rounded-xl border-bold border-line bg-paper-pure shadow-[0_2px_10px_rgba(0,0,0,0.15)]">
-            <button
-              type="button"
-              onClick={onDelete}
-              disabled={deleting}
-              className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold text-ink disabled:opacity-50"
-            >
-              <TrashIcon size={16} />
-              {deleting ? "삭제 중..." : "삭제"}
-            </button>
-          </div>
-        )}
-      </div>
+      <Link href={completeHref} aria-label={book.title}>
+        <Cover book={book} />
+      </Link>
       <div className="min-w-0">
         <p className="truncate text-sm font-bold text-ink">{book.title}</p>
         {book.author && <p className="mt-0.5 truncate text-xs text-muted">{book.author}</p>}
       </div>
-      <Link
-        href={completeHref}
-        className="rounded-full bg-fill px-3 py-2 text-center text-xs font-bold text-ink transition-colors hover:bg-fill-strong"
-      >
-        다 읽었어요
-      </Link>
+      <div className="flex gap-1">
+        <Link
+          href={completeHref}
+          className="flex flex-[7] justify-center rounded-full bg-fill px-3 py-2 text-center text-xs font-bold text-ink transition-colors hover:bg-fill-strong"
+        >
+          다 읽었어요
+        </Link>
+        <button
+          type="button"
+          onClick={onDelete}
+          disabled={deleting}
+          aria-label="삭제"
+          title="삭제"
+          className="flex flex-[3] items-center justify-center rounded-full border-bold border-line bg-paper-pure px-2 py-2 text-xs font-bold text-ink disabled:opacity-50"
+        >
+          {deleting ? "…" : "✕"}
+        </button>
+      </div>
     </div>
   );
 }
@@ -318,7 +298,6 @@ export default function ShelfPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [startingKey, setStartingKey] = useState<string | null>(null);
   const [cancelingKey, setCancelingKey] = useState<string | null>(null);
-  const [menuKey, setMenuKey] = useState<string | null>(null);
   const [tab, setTab] = useState<ShelfTab>("독서중");
   // 완독책 보기 모드: 표지(그리드) / 리스트(나의 리뷰)
   const [completedView, setCompletedView] = useState<"표지" | "리스트">("표지");
@@ -384,7 +363,6 @@ export default function ShelfPage() {
     try {
       await apiClient.cancelReadingRecord(Number(key));
       setReading((prev) => prev.filter((b) => b.key !== key));
-      setMenuKey(null);
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "삭제에 실패했어요.");
     } finally {
@@ -407,20 +385,6 @@ export default function ShelfPage() {
     }
   }
 
-  async function handleShare() {
-    const url = typeof window !== "undefined" ? window.location.origin : "";
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "text42 북로그", url });
-      } else {
-        await navigator.clipboard.writeText(url);
-        setActionError("링크를 복사했어요");
-      }
-    } catch {
-      /* 사용자가 공유를 취소한 경우 — 무시 */
-    }
-  }
-
   if (!ready) return null;
 
   const activeBooks =
@@ -435,9 +399,6 @@ export default function ShelfPage() {
       <header className="flex items-start justify-between px-5 pt-8">
         <h1 className="text-3xl font-bold tracking-tight text-ink">북로그</h1>
         <div className="flex items-center gap-4">
-          <HeaderAction label="공유하기" onClick={handleShare}>
-            <ShareIcon size={HEADER_ICON_SIZE} />
-          </HeaderAction>
           <NotifyAndAddBookActions />
         </div>
       </header>
@@ -452,10 +413,7 @@ export default function ShelfPage() {
         {(["독서중", "완독책", "담아둔책"] as ShelfTab[]).map((t) => (
           <button
             key={t}
-            onClick={() => {
-              setTab(t);
-              setMenuKey(null);
-            }}
+            onClick={() => setTab(t)}
             className={`pb-2.5 text-lg font-bold transition-colors ${
               tab === t ? "border-b-2 border-ink text-ink" : "text-muted"
             }`}
@@ -497,16 +455,16 @@ export default function ShelfPage() {
             )}
 
             {tab === "독서중" && (
-              <div className="grid grid-cols-2 gap-4">
+              // 책이 한 권이거나 홀수여도 왼쪽으로 쏠리지 않도록 가운데 정렬(2열 기준 폭 고정)
+              <div className="flex flex-wrap justify-center gap-4">
                 {reading.map((book) => (
-                  <ReadingBookCard
-                    key={book.key}
-                    book={book}
-                    menuOpen={menuKey === book.key}
-                    onToggleMenu={() => setMenuKey((k) => (k === book.key ? null : book.key))}
-                    onDelete={() => handleDeleteReading(book.key)}
-                    deleting={cancelingKey === book.key}
-                  />
+                  <div key={book.key} className="w-[calc(50%-0.5rem)]">
+                    <ReadingBookCard
+                      book={book}
+                      onDelete={() => handleDeleteReading(book.key)}
+                      deleting={cancelingKey === book.key}
+                    />
+                  </div>
                 ))}
               </div>
             )}
@@ -519,7 +477,9 @@ export default function ShelfPage() {
                       key={v}
                       onClick={() => setCompletedView(v)}
                       className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
-                        completedView === v ? "bg-ink text-paper-pure" : "border border-muted-light text-muted"
+                        completedView === v
+                          ? "bg-neutral-200 text-ink"
+                          : "border border-neutral-300 text-ink"
                       }`}
                     >
                       {v}로 보기
@@ -551,17 +511,6 @@ export default function ShelfPage() {
           </>
         )}
       </div>
-
-      {/* 더보기 메뉴 바깥 클릭 시 닫기 */}
-      {menuKey && (
-        <button
-          type="button"
-          aria-hidden
-          tabIndex={-1}
-          onClick={() => setMenuKey(null)}
-          className="fixed inset-0 z-10 cursor-default"
-        />
-      )}
 
       <BottomNav />
     </div>

@@ -23,7 +23,7 @@ const config: Config = {
           pure: "#000000",
         },
         paper: {
-          DEFAULT: "#FAF9F5", // 화면 배경 미색
+          DEFAULT: "#FFFFFF", // 화면 배경(흰색) — 기존 미색(#FAF9F5)에서 전환
           pure: "#FFFFFF", // 카드/입력 등 순백이 필요한 곳
         },
         line: "#111111", // 굵은 테두리 색
