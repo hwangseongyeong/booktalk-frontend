@@ -94,31 +94,60 @@ function SummaryCard({ stats }: { stats: ReadingStats }) {
 }
 
 /* ---------- 연간: 월별 완독 그래프 ---------- */
-const MAX_STACK = 8;
+/**
+ * 책 쌓기 그래프(11/26 회의).
+ *  - 한 권 = 블록 하나, 노랑·흰색을 번갈아 쌓는다(전부 노랑이면 단조로움).
+ *  - 10권 미만: 권수만큼 그대로 쌓는다(일반 사용자는 대체로 월 10권 미만).
+ *  - 10권 이상: 아래 3권 + 연한 노랑 가로선(생략 표시) + 위 3권만 그리고, 맨 위에 권수를 숫자로 쓴다.
+ */
+const COMPRESS_FROM = 10;
+const COMPRESSED_EACH_SIDE = 3;
+
+function StackBlock({ index }: { index: number }) {
+  return (
+    <span
+      className={`h-[9px] w-4 shrink-0 rounded-[2px] border border-ink ${index % 2 === 0 ? "bg-point" : "bg-paper-pure"}`}
+    />
+  );
+}
+
+function MonthStack({ count }: { count: number }) {
+  // flex-col-reverse라 배열 앞쪽이 바닥이다.
+  if (count < COMPRESS_FROM) {
+    return (
+      <div className="flex flex-1 flex-col-reverse items-center gap-[3px]">
+        {Array.from({ length: count }).map((_, i) => (
+          <StackBlock key={i} index={i} />
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-1 flex-col-reverse items-center gap-[3px]" aria-label={`${count}권`}>
+      {Array.from({ length: COMPRESSED_EACH_SIDE }).map((_, i) => (
+        <StackBlock key={`b${i}`} index={i} />
+      ))}
+      {/* 생략 표시: 연한 노랑 가로선 */}
+      <span aria-hidden className="my-[2px] h-[3px] w-6 shrink-0 rounded-full bg-[#FBF6C2]" />
+      {Array.from({ length: COMPRESSED_EACH_SIDE }).map((_, i) => (
+        <StackBlock key={`t${i}`} index={COMPRESSED_EACH_SIDE + i} />
+      ))}
+      <span className="text-[10px] font-bold leading-none text-ink">{count}</span>
+    </div>
+  );
+}
 
 function MonthlyChart({ books, year }: { books: ShelfEntry[]; year: number }) {
   const perMonth = Array.from({ length: 12 }, (_, m) =>
     books.filter((b) => b.endDate?.startsWith(`${year}-${String(m + 1).padStart(2, "0")}`)).length,
   );
-  const max = Math.max(...perMonth);
   return (
     <div className="mt-6">
+      {/* 9권(108px)·10권 이상 압축(약 90px)이 모두 들어가는 높이 */}
       <div className="flex h-[112px] items-end border-b border-[#555] pb-1">
-        {perMonth.map((count, m) => {
-          const shown = Math.min(count, MAX_STACK);
-          const best = count > 0 && count === max;
-          return (
-            <div key={m} className="flex flex-1 flex-col-reverse items-center gap-[3px]">
-              {Array.from({ length: shown }).map((_, i) => (
-                <span
-                  key={i}
-                  className={`h-[9px] w-4 rounded-[2px] border border-ink ${best ? "bg-point" : "bg-[#D9D9D9]"}`}
-                />
-              ))}
-              {count > MAX_STACK && <span className="text-[9px] font-bold text-ink">+{count - MAX_STACK}</span>}
-            </div>
-          );
-        })}
+        {perMonth.map((count, m) => (
+          <MonthStack key={m} count={count} />
+        ))}
       </div>
       <div className="mt-1.5 flex">
         {perMonth.map((_, m) => (
