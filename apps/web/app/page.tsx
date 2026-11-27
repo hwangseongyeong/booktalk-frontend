@@ -203,7 +203,7 @@ export default function HomePage() {
                         href={`/records/${record.id}/complete`}
                         className={`${THIN_PILL} bg-paper-pure px-5 py-2`}
                       >
-                        완독
+                        완독하기
                       </Link>
                     </div>
                   </div>
@@ -274,7 +274,7 @@ export default function HomePage() {
                       {record.myWords.map((word) => (
                         <span
                           key={word}
-                          className="rounded-full border border-ink bg-paper-pure px-3 py-1 text-xs font-medium text-ink"
+                          className="rounded-full border border-neutral-300 bg-paper-pure px-3 py-1 text-xs font-medium text-ink"
                         >
                           {word}
                         </span>

@@ -13,6 +13,7 @@ import {
   type MeetingMember,
 } from "@booktalk/api-client";
 import { useRequireAuth } from "../../../../lib/useRequireAuth";
+import { markMessagesSeen } from "../../../../lib/chatSeen";
 import { Avatar } from "../../../../components/ui";
 import { MeetingCover } from "../../../../components/community";
 import { BubbleIcon, PaperPlaneIcon } from "../../../../components/icons";
@@ -271,6 +272,12 @@ export default function MeetingChatPage() {
   }
 
   // 모임 이름(헤더용) — 실패해도 채팅엔 영향 없다.
+  // 화면에 보인 마지막 메시지를 '본 것'으로 기록한다(북메이트 목록의 새 톡 표시용).
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (last) markMessagesSeen(meetingId, last.id);
+  }, [messages, meetingId]);
+
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;

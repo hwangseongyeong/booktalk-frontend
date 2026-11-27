@@ -12,7 +12,9 @@ import { useRequireAuth } from "../../lib/useRequireAuth";
 import { formatDday } from "../../lib/meetings";
 import { shareMeetingToKakao } from "../../lib/kakao";
 import { BottomNav } from "../../components/bottom-nav";
-import { BellIcon, PlusIcon } from "../../components/icons";
+import { BellIcon, PlusIcon, SquarePlusIcon, UserPlusIcon } from "../../components/icons";
+import { HeaderAction, HEADER_ICON_SIZE } from "../../components/header-actions";
+import { getLastSeenMessageId } from "../../lib/chatSeen";
 import { ReadingModeBadge, MeetingCover } from "../../components/community";
 
 type BookmateTab = "함께 북톡" | "혼자 북톡";
@@ -80,11 +82,11 @@ function BookNoteCard({
 }
 
 /** 목록 카드 */
-function MeetingListCard({ meeting }: { meeting: Meeting }) {
+function MeetingListCard({ meeting, hasNewTalk }: { meeting: Meeting; hasNewTalk: boolean }) {
   return (
     <Link
       href={`/community/${meeting.id}/chat`}
-      className="flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
+      className="relative flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
     >
       <MeetingCover
         title={meeting.book.title}
@@ -97,7 +99,11 @@ function MeetingListCard({ meeting }: { meeting: Meeting }) {
           <ReadingModeBadge mode={meeting.readingMode} />
           <span className="shrink-0 text-sm font-bold text-gray-900">{formatDday(meeting.dday)}</span>
         </div>
-        <p className="mt-1.5 truncate text-base font-bold text-gray-900">{meeting.name}</p>
+        <p className="mt-1.5 flex items-center gap-1.5 text-base font-bold text-gray-900">
+          <span className="truncate">{meeting.name}</span>
+          {/* 새 톡: 카톡처럼 빨간 점 */}
+          {hasNewTalk && <span aria-label="새 톡" className="h-2 w-2 shrink-0 rounded-full bg-red-500" />}
+        </p>
         <p className="mt-0.5 truncate text-sm text-gray-400">
           {meeting.book.title}
           {meeting.book.author ? ` • ${meeting.book.author}` : ""}
@@ -188,6 +194,9 @@ function CommunityPageInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // 새 톡이 있는 모임 id (이 기기에서 마지막으로 본 메시지 이후 남이 보낸 메시지가 있으면)
+  const [newTalkIds, setNewTalkIds] = useState<Set<number>>(new Set());
+
   const [notes, setNotes] = useState<BookNote[]>([]);
   const [notesLoading, setNotesLoading] = useState(true);
   const [notesError, setNotesError] = useState<string | null>(null);
@@ -213,6 +222,26 @@ function CommunityPageInner() {
 
     return () => { cancelled = true; };
   }, [ready]);
+
+  // 새 톡 확인 — 본 적 없는 모임은 전체, 본 적 있으면 그 이후 메시지만 조회한다.
+  useEffect(() => {
+    if (meetings.length === 0) return;
+    let cancelled = false;
+    Promise.all(
+      meetings.map(async (m) => {
+        try {
+          const lastSeen = getLastSeenMessageId(m.id);
+          const list = await apiClient.getMeetingMessages(m.id, lastSeen ?? undefined);
+          return list.some((msg) => !msg.mine && (lastSeen == null || msg.id > lastSeen)) ? m.id : null;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((ids) => {
+      if (!cancelled) setNewTalkIds(new Set(ids.filter((id): id is number => id != null)));
+    });
+    return () => { cancelled = true; };
+  }, [meetings]);
 
   // 혼자 북톡 목록
   useEffect(() => {
@@ -294,9 +323,19 @@ function CommunityPageInner() {
       {/* 헤더 */}
       <header className="flex items-start justify-between">
         <h1 className="text-3xl font-bold tracking-tight text-gray-900">북메이트</h1>
-        <button aria-label="알림" className="mt-1 text-gray-900">
-          <BellIcon />
-        </button>
+        {/* 모임 만들기·초대하기는 하단보다 잘 보이도록 알림 옆에 둔다 */}
+        <div className="flex items-center gap-4">
+          <HeaderAction label="모임 만들기" href="/community/new">
+            <SquarePlusIcon size={HEADER_ICON_SIZE} />
+          </HeaderAction>
+          <HeaderAction label="초대하기" onClick={handleInviteToKakao}>
+            <UserPlusIcon size={HEADER_ICON_SIZE} />
+          </HeaderAction>
+          {/* 알림 화면은 준비 중 */}
+          <HeaderAction label="알림">
+            <BellIcon size={HEADER_ICON_SIZE} />
+          </HeaderAction>
+        </div>
       </header>
 
       {/* 소개 문구 */}
@@ -309,12 +348,7 @@ function CommunityPageInner() {
         <CircleAction label="올리기" onClick={() => window.alert("준비 중이에요.")}>
           <PlusIcon size={20} />
         </CircleAction>
-        {tab === "함께 북톡" ? (
-          <>
-            <CircleAction label="모임 만들기" href="/community/new" />
-            <CircleAction label="초대하기" onClick={handleInviteToKakao} />
-          </>
-        ) : (
+        {tab === "혼자 북톡" && (
           <CircleAction label="기록 남기기" onClick={() => router.push("/community/record")} />
         )}
       </div>
@@ -351,7 +385,7 @@ function CommunityPageInner() {
             ) : hasMeetings ? (
               <div className="mt-5 flex flex-col gap-4">
                 {meetings.map((m) => (
-                  <MeetingListCard key={m.id} meeting={m} />
+                  <MeetingListCard key={m.id} meeting={m} hasNewTalk={newTalkIds.has(m.id)} />
                 ))}
               </div>
             ) : (

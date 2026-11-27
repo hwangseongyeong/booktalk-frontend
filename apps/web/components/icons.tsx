@@ -158,6 +158,29 @@ export function PlusIcon(props: IconProps) {
   );
 }
 
+/** 모임 만들기 — 둥근 사각형 안의 + */
+export function SquarePlusIcon(props: IconProps) {
+  return (
+    <svg {...base(props)} aria-hidden>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+      <line x1="12" y1="8.5" x2="12" y2="15.5" />
+      <line x1="8.5" y1="12" x2="15.5" y2="12" />
+    </svg>
+  );
+}
+
+/** 초대하기 — 사람 + */
+export function UserPlusIcon(props: IconProps) {
+  return (
+    <svg {...base(props)} aria-hidden>
+      <circle cx="9.5" cy="8" r="3.5" />
+      <path d="M3 20 C3 16.4 5.9 14 9.5 14 C13.1 14 16 16.4 16 20" />
+      <line x1="19" y1="7" x2="19" y2="13" />
+      <line x1="16" y1="10" x2="22" y2="10" />
+    </svg>
+  );
+}
+
 export function CameraIcon(props: IconProps) {
   return (
     <svg {...base(props)} aria-hidden>

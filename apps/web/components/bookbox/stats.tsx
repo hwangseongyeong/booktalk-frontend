@@ -260,7 +260,7 @@ function ReadBooks({ books }: { books: ShelfEntry[] }) {
               {book.myWords.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {book.myWords.map((w) => (
-                    <span key={w} className="rounded-full border border-ink px-2 py-0.5 text-[10px] font-medium text-ink">
+                    <span key={w} className="rounded-full border border-neutral-300 bg-paper-pure px-2 py-0.5 text-[10px] font-medium text-ink">
                       {w}
                     </span>
                   ))}

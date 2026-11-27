@@ -9,6 +9,7 @@ import {
   ClosedBookIcon,
   OpenBookIcon,
   StackedBooksIcon,
+  TrashIcon,
 } from "../../components/icons";
 import { BottomNav } from "../../components/bottom-nav";
 import { NotifyAndAddBookActions } from "../../components/header-actions";
@@ -24,6 +25,29 @@ function hashSeed(seed: string) {
 
 function fallbackColor(seed: string) {
   return FALLBACK_COLORS[hashSeed(seed) % FALLBACK_COLORS.length];
+}
+
+// ---------- 공통 스타일 ----------
+/** 감상 태그: 화이트 바탕 + 얇은 회색 테두리 */
+const TAG_CLS = "rounded-full border border-neutral-300 bg-paper-pure px-3 py-1 text-xs font-medium text-ink";
+/** 카드 주 버튼: 회색 알약(독서중·담아둔 책 공통) */
+const GRAY_PILL =
+  "flex min-w-0 flex-1 items-center justify-center rounded-full bg-neutral-200 px-2 py-1.5 text-[11px] font-bold text-ink transition-colors hover:bg-neutral-300 disabled:opacity-50";
+
+/** 카드 끝의 작은 휴지통 버튼. 주 버튼과 영역을 분리한다. */
+function TrashButton({ onClick, busy }: { onClick: () => void; busy: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      aria-label="삭제"
+      title="삭제"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:text-ink disabled:opacity-50"
+    >
+      {busy ? "…" : <TrashIcon size={14} />}
+    </button>
+  );
 }
 
 // ---------- 타입 ----------
@@ -138,7 +162,7 @@ function ReviewList({ books }: { books: ShelfEntry[] }) {
             {book.myWords.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {book.myWords.map((word) => (
-                  <span key={word} className="rounded-full border border-ink bg-paper-pure px-3 py-1 text-xs font-medium text-ink">
+                  <span key={word} className={TAG_CLS}>
                     {word}
                   </span>
                 ))}
@@ -188,7 +212,7 @@ function ShelfEmptyState({ tab }: { tab: ShelfTab }) {
   );
 }
 
-/** 독서중 카드: 표지 + 제목/저자 + '다 읽었어요' / 삭제(✕). */
+/** 독서중 카드: 표지 + 제목/저자 + '다 읽었어요' / 휴지통. */
 function ReadingBookCard({
   book,
   onDelete,
@@ -208,23 +232,11 @@ function ReadingBookCard({
         <p className="truncate text-sm font-bold text-ink">{book.title}</p>
         {book.author && <p className="mt-0.5 truncate text-xs text-muted">{book.author}</p>}
       </div>
-      <div className="flex gap-1">
-        <Link
-          href={completeHref}
-          className="flex flex-[7] justify-center rounded-full bg-fill px-3 py-2 text-center text-xs font-bold text-ink transition-colors hover:bg-fill-strong"
-        >
+      <div className="flex items-center gap-1">
+        <Link href={completeHref} className={GRAY_PILL}>
           다 읽었어요
         </Link>
-        <button
-          type="button"
-          onClick={onDelete}
-          disabled={deleting}
-          aria-label="삭제"
-          title="삭제"
-          className="flex flex-[3] items-center justify-center rounded-full border-bold border-line bg-paper-pure px-2 py-2 text-xs font-bold text-ink disabled:opacity-50"
-        >
-          {deleting ? "…" : "✕"}
-        </button>
+        <TrashButton onClick={onDelete} busy={deleting} />
       </div>
     </div>
   );
@@ -247,7 +259,7 @@ function CoverGrid({ books, buildHref }: { books: ShelfEntry[]; buildHref?: (key
   );
 }
 
-/** 담아둔 책 카드 — 표지 + '읽기 시작' / 삭제. */
+/** 담아둔 책 카드 — 표지 + '읽기 시작' / 휴지통. */
 function WishlistCard({
   book,
   onStart,
@@ -264,23 +276,11 @@ function WishlistCard({
   return (
     <div className="flex flex-col gap-2">
       <Cover book={book} />
-      <div className="flex gap-1">
-        <button
-          onClick={onStart}
-          disabled={starting}
-          className="flex flex-[7] justify-center rounded-full bg-ink px-2 py-1.5 text-[11px] font-bold text-paper-pure disabled:opacity-50"
-        >
+      <div className="flex items-center gap-1">
+        <button type="button" onClick={onStart} disabled={starting} className={GRAY_PILL}>
           {starting ? "시작 중..." : "읽기 시작"}
         </button>
-        <button
-          onClick={onCancel}
-          disabled={canceling}
-          aria-label="삭제"
-          title="삭제"
-          className="flex flex-[3] items-center justify-center rounded-full border-bold border-line bg-paper px-2 py-1.5 text-[11px] font-bold text-ink disabled:opacity-50"
-        >
-          {canceling ? "…" : "✕"}
-        </button>
+        <TrashButton onClick={onCancel} busy={canceling} />
       </div>
     </div>
   );
@@ -441,7 +441,7 @@ export default function ShelfPage() {
             <p className="text-sm text-muted">{loadError}</p>
             <button
               onClick={() => location.reload()}
-              className="rounded-full bg-ink px-5 py-2.5 text-sm font-bold text-paper-pure"
+              className="rounded-full bg-neutral-200 px-5 py-2.5 text-sm font-bold text-ink"
             >
               다시 시도
             </button>
@@ -455,16 +455,15 @@ export default function ShelfPage() {
             )}
 
             {tab === "독서중" && (
-              // 책이 한 권이거나 홀수여도 왼쪽으로 쏠리지 않도록 가운데 정렬(2열 기준 폭 고정)
-              <div className="flex flex-wrap justify-center gap-4">
+              // 완독·담아둔 책과 같은 3열 그리드(가로 꽉 채움)
+              <div className="grid grid-cols-3 gap-3">
                 {reading.map((book) => (
-                  <div key={book.key} className="w-[calc(50%-0.5rem)]">
-                    <ReadingBookCard
-                      book={book}
-                      onDelete={() => handleDeleteReading(book.key)}
-                      deleting={cancelingKey === book.key}
-                    />
-                  </div>
+                  <ReadingBookCard
+                    key={book.key}
+                    book={book}
+                    onDelete={() => handleDeleteReading(book.key)}
+                    deleting={cancelingKey === book.key}
+                  />
                 ))}
               </div>
             )}
