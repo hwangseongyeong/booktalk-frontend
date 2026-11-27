@@ -47,13 +47,21 @@ export type Book = {
   spineImageUrl: string | null;
   primaryColor: string | null;
   accentColor: string | null;
+  /** 예스24 관리분류 원문(예: 국내도서-소설/시/희곡). 미보강 시 null */
+  category: string | null;
+  /** 장르 통계용 이름(예: 소설/시/희곡). 미보강 시 null */
+  genre: string | null;
+  /** 예스24 실물 책등 이미지. 미보강 시 null (spineImageUrl은 자체 렌더 SVG) */
+  sideCoverUrl: string | null;
+  /** 예스24 상품 상세 링크 — 약관상 도서 상세 영역에서 연결 */
+  yes24Url: string | null;
 };
 
 // 도서 검색 결과 한 건. id가 있으면 이미 로컬에 등록된 책(바로 읽기 시작 가능),
-// null이면 카카오 책 검색에서만 찾은 책(등록부터 필요).
+// null이면 외부 검색(예스24, 장애·0건 시 카카오)에서만 찾은 책(등록부터 필요).
 export type BookSearchResult = {
   id: number | null;
-  source: "LOCAL" | "KAKAO";
+  source: "LOCAL" | "YES24" | "KAKAO";
   isbn: string | null;
   title: string;
   author: string | null;

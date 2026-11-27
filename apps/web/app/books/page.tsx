@@ -127,7 +127,7 @@ export default function BooksPage() {
       <h1 className="mt-3 text-[28px] font-bold leading-tight tracking-tight text-ink">책 검색</h1>
       <p className="mt-1 text-sm font-bold text-muted">읽은 책이 하나의 서재가 되다</p>
 
-      {/* 카카오 통합검색 */}
+      {/* 도서 검색(예스24, 장애 시 카카오) */}
       <form onSubmit={handleSearch} className="mt-6 flex items-start gap-2">
         <TextField
           label="검색어"
@@ -135,7 +135,7 @@ export default function BooksPage() {
           className="flex-1"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="제목, 저자로 검색 (카카오 통합검색)"
+          placeholder="제목, 저자로 검색"
         />
         <PillButton
           type="button"
@@ -165,6 +165,10 @@ export default function BooksPage() {
 
       {/* 검색 결과 */}
       <div className="mt-6 flex flex-col gap-3">
+        {/* 예스24 Open API 이용약관: 도서 정보가 보이는 화면에 출처 표기 */}
+        {results.some((r) => r.source === "YES24") && (
+          <p className="text-right text-[11px] font-medium text-muted">도서 정보 제공: 예스24</p>
+        )}
         {loading && <p className="text-sm font-medium text-muted">불러오는 중...</p>}
         {!loading && searched && results.length === 0 && (
           <p className="text-sm font-medium text-muted">
@@ -182,9 +186,9 @@ export default function BooksPage() {
               <p className="truncate font-bold text-ink">{item.title}</p>
               <p className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-muted">
                 <span className="truncate">{item.author ?? "저자 미상"}</span>
-                {item.source === "KAKAO" && (
+                {item.source !== "LOCAL" && (
                   <span className="shrink-0 rounded-full bg-fill px-1.5 py-0.5 text-[11px] font-bold text-muted">
-                    카카오
+                    {item.source === "YES24" ? "예스24" : "카카오"}
                   </span>
                 )}
               </p>
