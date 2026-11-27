@@ -11,7 +11,7 @@ import { Yes24Link, YES24_CREDIT } from "../../components/yes24-link";
 // 검색 결과용 표지 썸네일. 표지 URL이 없거나 로드에 실패하면 회색 블록으로 대체한다(피그마 톤).
 function BookCover({ title, coverImageUrl }: { title: string; coverImageUrl: string | null }) {
   const [failed, setFailed] = useState(false);
-  const box = "h-[84px] w-16 shrink-0 overflow-hidden rounded-[6px] border-2 border-line bg-fill-strong";
+  const box = "h-[84px] w-16 shrink-0 overflow-hidden rounded-[6px] border border-neutral-200 bg-fill-strong";
 
   if (coverImageUrl && !failed) {
     return (
@@ -133,12 +133,14 @@ export default function BooksPage() {
         <TextField
           label="검색어"
           hideLabel
+          border="thin"
           className="flex-1"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="제목, 저자로 검색"
         />
         <PillButton
+          variant="gray"
           type="button"
           onClick={handleSearch}
           fullWidth={false}
@@ -179,7 +181,7 @@ export default function BooksPage() {
         {results.map((item) => (
           <div
             key={itemKey(item)}
-            className="flex items-center gap-3 rounded-card border-bold border-line bg-paper-pure p-3.5"
+            className="flex items-center gap-3 rounded-card border border-neutral-300 bg-paper-pure p-3.5"
           >
             <BookCover title={item.title} coverImageUrl={item.coverImageUrl} />
 
@@ -198,6 +200,7 @@ export default function BooksPage() {
 
             <div className="flex shrink-0 flex-col gap-1.5">
               <PillButton
+                variant="gray"
                 size="sm"
                 fullWidth={false}
                 disabled={startingKey === itemKey(item) || wishlistKey === itemKey(item)}
@@ -209,7 +212,7 @@ export default function BooksPage() {
                 type="button"
                 disabled={startingKey === itemKey(item) || wishlistKey === itemKey(item)}
                 onClick={() => handleAddToWishlist(item)}
-                className="rounded-full border-2 border-line px-4 py-1.5 text-sm font-bold text-muted transition-colors hover:bg-fill disabled:opacity-50"
+                className="rounded-full border border-neutral-300 px-4 py-1.5 text-sm font-bold text-muted transition-colors hover:bg-fill disabled:opacity-50"
               >
                 {wishlistKey === itemKey(item) ? "담는 중" : "읽고 싶어요"}
               </button>

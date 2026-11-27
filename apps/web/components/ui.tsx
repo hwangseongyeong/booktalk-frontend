@@ -32,7 +32,7 @@ export function ScreenShell({
 /* ------------------------------------------------------------------ */
 /*  PillButton — 알약 버튼 (버튼 / 링크 겸용)                            */
 /* ------------------------------------------------------------------ */
-type PillVariant = "primary" | "outline" | "ghost";
+type PillVariant = "primary" | "gray" | "outline" | "ghost";
 type PillSize = "md" | "sm";
 
 const PILL_BASE =
@@ -45,6 +45,8 @@ const PILL_SIZE: Record<PillSize, string> = {
 
 const PILL_VARIANT: Record<PillVariant, string> = {
   primary: "bg-ink text-paper-pure hover:bg-ink-soft",
+  /** 회색 버튼(11/26 회의: 검정 버튼 → 회색) */
+  gray: "bg-neutral-200 text-ink hover:bg-neutral-300",
   outline: "border-bold border-line text-ink hover:bg-fill",
   ghost: "text-ink hover:bg-fill",
 };
@@ -112,6 +114,8 @@ type TextFieldProps = {
   /** 라벨을 화면에 노출하지 않고 스크린리더에만 제공 */
   hideLabel?: boolean;
   shape?: "pill" | "box";
+  /** bold: 굵은 검정(기본), thin: 얇은 회색 */
+  border?: "bold" | "thin";
   hint?: string;
   error?: string | null;
   className?: string;
@@ -121,6 +125,7 @@ export function TextField({
   label,
   hideLabel = false,
   shape = "box",
+  border = "bold",
   hint,
   error,
   id,
@@ -129,6 +134,8 @@ export function TextField({
 }: TextFieldProps) {
   const inputId = id ?? inputProps.name ?? label;
   const radius = shape === "pill" ? "rounded-full" : "rounded-field";
+  const borderCls =
+    border === "thin" ? "border border-neutral-300 focus:border-neutral-500" : "border-bold border-line focus:border-ink";
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
@@ -142,7 +149,7 @@ export function TextField({
       ) : null}
       <input
         id={inputId}
-        className={`w-full border-bold border-line bg-paper-pure px-5 py-3.5 text-base font-medium text-ink outline-none placeholder:font-medium placeholder:text-muted-light focus:border-ink ${radius} ${
+        className={`w-full ${borderCls} bg-paper-pure px-5 py-3.5 text-base font-medium text-ink outline-none placeholder:font-medium placeholder:text-muted-light ${radius} ${
           error ? "border-red-500" : ""
         }`}
         aria-invalid={error ? true : undefined}
