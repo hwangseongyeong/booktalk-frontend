@@ -751,7 +751,7 @@ export default function MeetingChatPage() {
               type="submit"
               aria-label="전송"
               disabled={!input.trim() || sending}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-900 text-white transition-colors hover:bg-black disabled:opacity-30"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-gray-900 transition-colors hover:bg-neutral-300 disabled:opacity-30"
             >
               <PaperPlaneIcon size={18} />
             </button>

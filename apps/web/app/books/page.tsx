@@ -140,7 +140,6 @@ export default function BooksPage() {
           placeholder="제목, 저자로 검색"
         />
         <PillButton
-          variant="gray"
           type="button"
           onClick={handleSearch}
           fullWidth={false}
@@ -200,7 +199,6 @@ export default function BooksPage() {
 
             <div className="flex shrink-0 flex-col gap-1.5">
               <PillButton
-                variant="gray"
                 size="sm"
                 fullWidth={false}
                 disabled={startingKey === itemKey(item) || wishlistKey === itemKey(item)}

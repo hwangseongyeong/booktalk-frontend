@@ -223,7 +223,7 @@ export default function ReviewPage() {
             <button
               onClick={handleSave}
               disabled={!canSubmit}
-              className="w-full rounded-full bg-gray-900 py-4 text-base font-bold text-white transition-colors hover:bg-black disabled:opacity-40"
+              className="w-full rounded-full bg-neutral-200 py-4 text-base font-bold text-gray-900 transition-colors hover:bg-neutral-300 disabled:opacity-40"
             >
               {submitting ? "저장 중..." : "수정 완료"}
             </button>

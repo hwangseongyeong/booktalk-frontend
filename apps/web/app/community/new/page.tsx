@@ -157,13 +157,13 @@ export default function CreateMeetingPage() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="제목, 저자로 검색 (카카오 통합검색)"
+                placeholder="제목, 저자로 검색"
                 className="min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-gray-900"
               />
               <button
                 type="button"
                 onClick={handleSearch}
-                className="shrink-0 rounded-full bg-gray-900 px-5 py-2.5 text-sm font-bold text-white"
+                className="shrink-0 rounded-full bg-neutral-200 px-5 py-2.5 text-sm font-bold text-gray-900 hover:bg-neutral-300"
               >
                 검색
               </button>

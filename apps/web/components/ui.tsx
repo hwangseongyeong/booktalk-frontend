@@ -32,7 +32,7 @@ export function ScreenShell({
 /* ------------------------------------------------------------------ */
 /*  PillButton — 알약 버튼 (버튼 / 링크 겸용)                            */
 /* ------------------------------------------------------------------ */
-type PillVariant = "primary" | "gray" | "outline" | "ghost";
+type PillVariant = "primary" | "outline" | "ghost";
 type PillSize = "md" | "sm";
 
 const PILL_BASE =
@@ -44,9 +44,8 @@ const PILL_SIZE: Record<PillSize, string> = {
 };
 
 const PILL_VARIANT: Record<PillVariant, string> = {
-  primary: "bg-ink text-paper-pure hover:bg-ink-soft",
-  /** 회색 버튼(11/26 회의: 검정 버튼 → 회색) */
-  gray: "bg-neutral-200 text-ink hover:bg-neutral-300",
+  /** 주 버튼은 회색(11/26 회의: 검정 버튼 → 회색 통일) */
+  primary: "bg-neutral-200 text-ink hover:bg-neutral-300",
   outline: "border-bold border-line text-ink hover:bg-fill",
   ghost: "text-ink hover:bg-fill",
 };

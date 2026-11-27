@@ -180,7 +180,7 @@ export default function BookBoxPage() {
           <p className="text-sm text-muted">{loadError}</p>
           <button
             onClick={() => location.reload()}
-            className="rounded-full bg-ink px-5 py-2.5 text-sm font-bold text-paper-pure"
+            className="rounded-full bg-neutral-200 px-5 py-2.5 text-sm font-bold text-ink hover:bg-neutral-300"
           >
             다시 시도
           </button>
