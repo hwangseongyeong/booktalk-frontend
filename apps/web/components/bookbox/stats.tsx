@@ -4,7 +4,7 @@
  * 북박스 '리딩 데이터(통계)' 탭 — 북박스 디자인(북박스.svg 하단 시안) 기준.
  *  - 요약 카드(읽은 책 / 고른 단어 / 남긴 리뷰)
  *  - 연간: 월별 완독 그래프 / 월간: 독서 달력(기록한 날·다 읽은 날)
- *  - 자주 고른 단어 TOP 5, 읽은 책 목록
+ *  - 자주 고른 단어 TOP 5, 많이 읽은 장르(막대), 읽은 책 목록
  */
 import { THEMES, type ShelfEntry } from "./shelf";
 
@@ -24,6 +24,10 @@ export type ReadingStats = {
   reviews: number;
   /** 자주 고른 단어(많이 고른 순) */
   topWords: { word: string; count: number }[];
+  /** 많이 읽은 장르(많은 순). 분류 정보가 없는 책은 제외 */
+  genres: { genre: string; count: number }[];
+  /** 장르 정보가 없는 책 수(카카오 검색으로 등록된 책 등) */
+  unclassified: number;
 };
 
 export function computeStats(books: ShelfEntry[]): ReadingStats {
@@ -33,11 +37,18 @@ export function computeStats(books: ShelfEntry[]): ReadingStats {
     .map(([word, count]) => ({ word, count }))
     .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, "ko"))
     .slice(0, 5);
+  const genreCounts = new Map<string, number>();
+  for (const b of books) if (b.genre) genreCounts.set(b.genre, (genreCounts.get(b.genre) ?? 0) + 1);
+  const genres = [...genreCounts.entries()]
+    .map(([genre, count]) => ({ genre, count }))
+    .sort((a, b) => b.count - a.count || a.genre.localeCompare(b.genre, "ko"));
   return {
     books: books.length,
     words: books.reduce((sum, b) => sum + b.myWords.length, 0),
     reviews: books.filter((b) => reviewText(b.oneLineNote)).length,
     topWords,
+    genres,
+    unclassified: books.filter((b) => !b.genre).length,
   };
 }
 
@@ -227,6 +238,51 @@ function TopWords({ topWords }: { topWords: ReadingStats["topWords"] }) {
   );
 }
 
+/* ---------- 많이 읽은 장르 ---------- */
+/** 막대로 보여줄 최대 장르 수. 나머지는 '그 외'로 합친다. */
+const MAX_GENRES = 5;
+
+function GenreBars({ genres, unclassified }: { genres: ReadingStats["genres"]; unclassified: number }) {
+  const shown = genres.slice(0, MAX_GENRES);
+  const rest = genres.slice(MAX_GENRES).reduce((sum, g) => sum + g.count, 0);
+  const rows = rest > 0 ? [...shown, { genre: "그 외", count: rest }] : shown;
+  const total = genres.reduce((sum, g) => sum + g.count, 0);
+  const max = Math.max(1, ...rows.map((r) => r.count));
+  return (
+    <section className="mt-10">
+      <h3 className="text-lg font-bold leading-snug text-ink">
+        {shown[0] ? `${shown[0].genre} 책을 가장 많이 읽었어요` : "많이 읽은 장르"}
+      </h3>
+      <p className="mt-4 text-sm font-medium text-ink-soft">많이 읽은 장르</p>
+      {rows.length === 0 ? (
+        <p className="mt-3 text-sm text-muted">완독한 책의 장르가 여기에 모여요.</p>
+      ) : (
+        <ul className="mt-3 flex flex-col gap-4">
+          {rows.map(({ genre, count }, i) => (
+            <li key={genre}>
+              <div className="flex items-baseline justify-between text-sm text-ink">
+                <span className={i === 0 ? "font-bold" : "font-medium"}>{genre}</span>
+                <span className="font-medium text-ink-soft">
+                  {count}권 <span className="text-muted">· {Math.round((count / total) * 100)}%</span>
+                </span>
+              </div>
+              <div className="mt-1.5 h-3 rounded-[3px] border border-ink bg-paper-pure">
+                <div
+                  className={`h-full rounded-[2px] ${i === 0 ? "bg-point" : "bg-[#D9D9D9]"}`}
+                  style={{ width: `${(count / max) * 100}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {unclassified > 0 && rows.length > 0 && (
+        <p className="mt-3 text-[11px] text-muted">장르 정보가 없는 책 {unclassified}권은 빠졌어요.</p>
+      )}
+    </section>
+  );
+}
+
 /* ---------- 읽은 책 ---------- */
 function ReadBooks({ books }: { books: ShelfEntry[] }) {
   const colors = THEMES["파스텔"].spines;
@@ -307,6 +363,7 @@ export function ReadingDataView({
       )}
 
       <TopWords topWords={stats.topWords} />
+      <GenreBars genres={stats.genres} unclassified={stats.unclassified} />
       {books.length > 0 && <ReadBooks books={books} />}
     </div>
   );

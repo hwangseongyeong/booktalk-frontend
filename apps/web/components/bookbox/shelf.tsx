@@ -60,6 +60,8 @@ export type ShelfEntry = {
   coverImageUrl: string | null;
   myWords: string[];
   genres: string[];
+  /** 책 장르(예스24 분야, 예: 소설/시/희곡). 분류 정보가 없으면 null */
+  genre: string | null;
   oneLineNote: string | null;
   endDate: string | null;
 };
@@ -73,6 +75,7 @@ export function toShelfEntry(record: ReadingRecord): ShelfEntry {
     coverImageUrl: record.book.coverImageUrl,
     myWords: record.myWords,
     genres: record.genres,
+    genre: record.book.genre,
     oneLineNote: record.oneLineNote,
     endDate: record.endDate,
   };
