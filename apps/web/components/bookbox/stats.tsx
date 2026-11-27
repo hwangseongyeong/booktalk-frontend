@@ -141,6 +141,8 @@ function MonthlyChart({ books, year }: { books: ShelfEntry[]; year: number }) {
   const perMonth = Array.from({ length: 12 }, (_, m) =>
     books.filter((b) => b.endDate?.startsWith(`${year}-${String(m + 1).padStart(2, "0")}`)).length,
   );
+  // 가장 많이 읽은 달(동률이면 모두) 월 라벨을 굵게 강조한다. 0권뿐이면 강조 없음.
+  const max = Math.max(...perMonth);
   return (
     <div className="mt-6">
       {/* 9권(108px)·10권 이상 압축(약 90px)이 모두 들어가는 높이 */}
@@ -150,8 +152,11 @@ function MonthlyChart({ books, year }: { books: ShelfEntry[]; year: number }) {
         ))}
       </div>
       <div className="mt-1.5 flex">
-        {perMonth.map((_, m) => (
-          <span key={m} className="flex-1 text-center text-[10px] font-medium text-ink">
+        {perMonth.map((count, m) => (
+          <span
+            key={m}
+            className={`flex-1 text-center text-[10px] text-ink ${max > 0 && count === max ? "font-extrabold" : "font-medium"}`}
+          >
             {m + 1}월
           </span>
         ))}
