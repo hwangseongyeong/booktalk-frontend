@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiClient, resolveAssetUrl, type ReadingRecord, type ReadAmount } from "@booktalk/api-client";
 import { useRequireAuth } from "../../../../lib/useRequireAuth";
+import { Yes24Link, YES24_CREDIT } from "../../../../components/yes24-link";
 import { BellIcon } from "../../../../components/icons";
 import { FEELINGS, WordSection, splitFeelings, toggleFeeling } from "../../../../components/review-tags";
 
@@ -131,8 +132,10 @@ export default function CompleteReadingPage() {
             <div className="min-w-0">
               <p className="truncate text-base font-bold text-gray-900">{book.title}</p>
               <p className="truncate text-sm text-gray-400">{book.author ?? "저자 미상"}</p>
+              <Yes24Link url={book.yes24Url} className="mt-1" />
             </div>
           </div>
+          {book.yes24Url && <p className="mt-1.5 text-right text-[11px] text-muted">{YES24_CREDIT}</p>}
 
           {/* 완독 일 */}
           <div className="mt-6 flex items-center">

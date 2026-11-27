@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { apiClient, type BookSearchResult } from "@booktalk/api-client";
 import { PillButton, TextField } from "../../components/ui";
 import { BottomNav } from "../../components/bottom-nav";
+import { Yes24Link, YES24_CREDIT } from "../../components/yes24-link";
 
 // 검색 결과용 표지 썸네일. 표지 URL이 없거나 로드에 실패하면 회색 블록으로 대체한다(피그마 톤).
 function BookCover({ title, coverImageUrl }: { title: string; coverImageUrl: string | null }) {
@@ -167,7 +168,7 @@ export default function BooksPage() {
       <div className="mt-6 flex flex-col gap-3">
         {/* 예스24 Open API 이용약관: 도서 정보가 보이는 화면에 출처 표기 */}
         {results.some((r) => r.source === "YES24") && (
-          <p className="text-right text-[11px] font-medium text-muted">도서 정보 제공: 예스24</p>
+          <p className="text-right text-[11px] font-medium text-muted">{YES24_CREDIT}</p>
         )}
         {loading && <p className="text-sm font-medium text-muted">불러오는 중...</p>}
         {!loading && searched && results.length === 0 && (
@@ -192,6 +193,7 @@ export default function BooksPage() {
                   </span>
                 )}
               </p>
+              <Yes24Link url={item.yes24Url} className="mt-0.5" />
             </div>
 
             <div className="flex shrink-0 flex-col gap-1.5">

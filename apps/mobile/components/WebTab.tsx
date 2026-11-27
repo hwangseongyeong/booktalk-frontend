@@ -2,18 +2,28 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
+  Linking,
   Platform,
   StyleSheet,
   View,
 } from "react-native";
 import { useFocusEffect, router } from "expo-router";
 import { WebView, type WebViewNavigation } from "react-native-webview";
+import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 import { apiClient, authStorage } from "@booktalk/api-client";
 
 // 웹(Next.js) 기본 주소. 실기기에서는 localhost가 안 잡히므로 개발 PC LAN IP로 바꾼다.
 // 예) EXPO_PUBLIC_WEB_BASE_URL=http://192.168.0.10:3000
 const WEB_BASE_URL =
   process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "http://localhost:3000";
+
+// 예스24 상품 링크(약관상 제공)는 앱 안이 아니라 외부 브라우저로 연다.
+// (RN의 URL 폴리필은 hostname을 지원하지 않는 버전이 있어 정규식으로 호스트를 본다)
+const EXTERNAL_LINK = /^https?:\/\/([a-z0-9-]+\.)*yes24\.com(?=[/:?#]|$)/i;
+
+function isExternalLink(url: string): boolean {
+  return EXTERNAL_LINK.test(url);
+}
 
 // 웹 api-client가 localStorage에서 읽는 토큰 키와 동일해야 한다.
 // (packages/api-client/src/index.ts의 ACCESS/REFRESH_TOKEN_KEY)
@@ -114,6 +124,15 @@ export default function WebTab({ path }: Props) {
     }
   }
 
+  // 같은 창 이동(iOS의 target=_blank 포함)으로 예스24에 가려 하면 막고 외부 브라우저로 연다.
+  function handleShouldStartLoad(req: ShouldStartLoadRequest): boolean {
+    if (isExternalLink(req.url)) {
+      Linking.openURL(req.url);
+      return false;
+    }
+    return true;
+  }
+
   return (
     <View style={styles.container}>
       <WebView
@@ -122,6 +141,11 @@ export default function WebTab({ path }: Props) {
         injectedJavaScriptBeforeContentLoaded={injected}
         injectedJavaScript={HIDE_WEB_NAV_SCRIPT}
         onNavigationStateChange={handleNavChange}
+        onShouldStartLoadWithRequest={handleShouldStartLoad}
+        // Android: target=_blank는 새 창 요청으로 온다
+        onOpenWindow={(e) => {
+          if (isExternalLink(e.nativeEvent.targetUrl)) Linking.openURL(e.nativeEvent.targetUrl);
+        }}
         onLoadStart={() => setLoading(true)}
         onLoadEnd={() => setLoading(false)}
         originWhitelist={["*"]}

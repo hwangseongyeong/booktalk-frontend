@@ -67,6 +67,8 @@ export type BookSearchResult = {
   author: string | null;
   publisher: string | null;
   coverImageUrl: string | null;
+  /** 예스24 상품 상세 링크(없으면 null) */
+  yes24Url: string | null;
 };
 
 export type ReadingStatus = "WISHLIST" | "READING" | "COMPLETED";
