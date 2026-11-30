@@ -17,9 +17,10 @@ import { apiClient, authStorage } from "@booktalk/api-client";
 const WEB_BASE_URL =
   process.env.EXPO_PUBLIC_WEB_BASE_URL ?? "http://localhost:3000";
 
-// 예스24 상품 링크(약관상 제공)는 앱 안이 아니라 외부 브라우저로 연다.
+// 예스24 상품 링크(약관상 제공)와 스토어 평가 링크(내정보 > 평가하기)는 앱 안이 아니라 외부로 연다.
 // (RN의 URL 폴리필은 hostname을 지원하지 않는 버전이 있어 정규식으로 호스트를 본다)
-const EXTERNAL_LINK = /^https?:\/\/([a-z0-9-]+\.)*yes24\.com(?=[/:?#]|$)/i;
+const EXTERNAL_LINK =
+  /^https?:\/\/(([a-z0-9-]+\.)*yes24\.com|apps\.apple\.com|play\.google\.com)(?=[/:?#]|$)/i;
 
 function isExternalLink(url: string): boolean {
   return EXTERNAL_LINK.test(url);

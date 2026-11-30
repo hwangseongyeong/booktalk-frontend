@@ -10,6 +10,7 @@ const NAV = [
   { href: "/admin", label: "대시보드" },
   { href: "/admin/users", label: "회원 관리" },
   { href: "/admin/moderation", label: "모더레이션" },
+  { href: "/admin/feedback", label: "피드백" },
 ];
 
 /**

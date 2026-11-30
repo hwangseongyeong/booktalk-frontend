@@ -236,6 +236,8 @@ export type AuthUser = {
   oauthProvider: string;
   /** 로그인 후 온보딩(닉네임·프로필·친구초대) 완료 여부. false면 온보딩으로 보낸다. */
   onboardingCompleted: boolean;
+  /** 내정보 > 알림 켬/끔. */
+  notificationEnabled: boolean;
 };
 
 export type TokenPair = {
@@ -438,6 +440,13 @@ export type AdminPageResult<T> = {
   totalElements: number;
   totalPages: number;
 };
+export type AdminFeedbackItem = {
+  id: number;
+  userId: number;
+  nickname: string;
+  content: string;
+  createdAt: string;
+};
 export type AdminUserListItem = {
   id: number;
   nickname: string;
@@ -512,6 +521,26 @@ export const apiClient = {
 
   completeOnboarding: () =>
     request<AuthUser>("/users/me/onboarding/complete", { method: "POST" }),
+
+  /** 내정보 설정(알림 켬/끔). */
+  updateMySettings: (payload: { notificationEnabled: boolean }) =>
+    request<AuthUser>("/users/me/settings", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  /** 회원탈퇴. 성공하면 토큰을 지운다(이후 같은 토큰은 401). */
+  withdraw: async () => {
+    await request<void>("/users/me", { method: "DELETE" });
+    authStorage.clearTokens();
+  },
+
+  /** 텍스트사이 피드백 보내기. 운영자는 어드민 > 피드백에서 확인한다. */
+  sendFeedback: (content: string) =>
+    request<void>("/feedbacks", {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    }),
 
   // ---------- 업로드 ----------
   /** 이미지 업로드 → 저장된 접근 URL(상대경로). resolveAssetUrl로 절대 URL 변환해 사용. */
@@ -716,4 +745,6 @@ export const apiClient = {
   getAdminMeetingMessages: (meetingId: number) =>
     request<AdminChatMessageItem[]>(`/admin/meetings/${meetingId}/messages`),
   deleteAdminChatMessage: (id: number) => request<void>(`/admin/chat-messages/${id}`, { method: "DELETE" }),
+  getAdminFeedbacks: (page = 0, size = 20) =>
+    request<AdminPageResult<AdminFeedbackItem>>(`/admin/feedbacks?page=${page}&size=${size}`),
 };
