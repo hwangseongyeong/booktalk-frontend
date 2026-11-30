@@ -21,7 +21,7 @@ import {
   type ShelfEntry,
   type ViewMode,
 } from "../../components/bookbox/shelf";
-import { ReadingDataView } from "../../components/bookbox/stats";
+import { BookSummary, ReadingDataView } from "../../components/bookbox/stats";
 import { ShareSheet } from "../../components/bookbox/share-sheet";
 import type { TemplateKind } from "../../components/bookbox/share-image";
 
@@ -272,8 +272,15 @@ export default function BookBoxPage() {
 
       {tab === "디자인" ? (
         <>
+          {/* 읽은 책 / 고른 단어 / 남긴 리뷰 — 리딩 데이터 탭과 같은 요약 카드 */}
+          {!loading && !loadError && (
+            <div className="mt-5">
+              <BookSummary books={books} />
+            </div>
+          )}
+
           {/* 쌓기/색감 토글 — 한 줄 (좁으면 가로 스크롤) */}
-          <div className="mt-3 flex justify-between gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="mt-4 flex justify-between gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <Segmented
               label="쌓기"
               value={viewMode}
