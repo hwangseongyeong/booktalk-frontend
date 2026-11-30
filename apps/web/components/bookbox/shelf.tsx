@@ -46,6 +46,9 @@ export const THEMES: Record<ColorTheme, Theme> = {
   },
 };
 
+/** 책등 두께(px). 10권 + 북엔드가 모바일 카드 폭(약 320px)에 들어가는 값. */
+const SPINE_WIDTH_BASE = 24;
+
 /* ---------- 실사 책등(예스24 책등 사진) ---------- */
 /**
  * 예스24 책등 사진은 세로 400px, 폭은 책 두께만큼(약 19~70px)이다.
@@ -55,9 +58,13 @@ const MAX_SPINE_RATIO = 0.25;
 export function isRealSpineRatio(ratio: number) {
   return ratio > 0 && ratio <= MAX_SPINE_RATIO;
 }
-/** 화면 책등 폭: 사진 비율대로 두께를 살리되 너무 얇거나 두껍지 않게. */
-export function photoSpineWidth(height: number, ratio: number) {
-  return Math.min(44, Math.max(10, Math.round(height * ratio)));
+/**
+ * 실사 책등 크기: 두께는 모든 책 같게, 길이는 그린 책등보다 크게(사진이 잘 보이도록).
+ * 사진은 이 상자에 맞춰 늘린다(object-fill). 사진이 없는 책도 같은 크기로 그린다.
+ */
+export const PHOTO_SPINE_WIDTH = SPINE_WIDTH_BASE; // 그린 책등과 같은 두께
+export function photoSpineHeight(title: string) {
+  return Math.round(spineHeight(title) * 1.3); // 195~242
 }
 
 /** url → 폭/높이 비율(쓸 수 없으면 null). 같은 책등을 다시 그릴 때 깜빡이지 않도록 모듈에 기억한다. */
@@ -152,7 +159,7 @@ export function toShelfEntry(record: ReadingRecord): ShelfEntry {
 
 /* ---------- 책등 치수(공유 이미지 생성에서도 같은 값을 쓴다) ---------- */
 // 10권 + 북엔드가 모바일 카드 폭(약 320px)에 들어가도록 잡은 폭
-export const SPINE_WIDTH = 24;
+export const SPINE_WIDTH = SPINE_WIDTH_BASE;
 export function spineHeight(title: string) {
   return 150 + (hashSeed(title) % 4) * 12; // 150~186
 }
@@ -168,7 +175,8 @@ export const TILT_DEG = 4;
 
 /* ---------- 세워둔 책등 ---------- */
 function BookSpine({ book, color, tilt, photo }: { book: ShelfEntry; color: string; tilt: boolean; photo?: boolean }) {
-  const height = spineHeight(book.title);
+  const height = photo ? photoSpineHeight(book.title) : spineHeight(book.title);
+  const width = photo ? PHOTO_SPINE_WIDTH : SPINE_WIDTH;
   const ink = spineTextColor(color);
   const ratio = useSpineRatio(book.sideCoverUrl, !!photo);
   const lean = tilt ? Math.ceil(height * Math.sin((TILT_DEG * Math.PI) / 180)) : undefined;
@@ -183,7 +191,7 @@ function BookSpine({ book, color, tilt, photo }: { book: ShelfEntry; color: stri
         title={book.title}
         className="shrink-0 origin-bottom-left rounded-[2px] object-fill shadow-[0_0_0_1px_rgba(0,0,0,0.15)]"
         style={{
-          width: photoSpineWidth(height, ratio),
+          width,
           height,
           transform: tilt ? `rotate(${TILT_DEG}deg)` : undefined,
           marginRight: lean,
@@ -197,7 +205,7 @@ function BookSpine({ book, color, tilt, photo }: { book: ShelfEntry; color: stri
       title={book.title}
       className="flex shrink-0 origin-bottom-left flex-col items-center justify-between overflow-hidden rounded-[3px] border border-ink py-2"
       style={{
-        width: SPINE_WIDTH,
+        width,
         height,
         backgroundColor: color,
         color: ink,
@@ -266,13 +274,14 @@ export function ShelfView({ books, theme }: { books: ShelfEntry[]; theme: Theme 
 const STACK_OFFSETS = [0, 0, -6, 8, 0, -10, 5, 0, 10, -4];
 
 function FlatBook({ book, color, photo }: { book: ShelfEntry; color: string; photo?: boolean }) {
-  const width = 160 + (hashSeed(book.title) % 4) * 14; // 160~202
+  // 실사는 두께를 같게(PHOTO_SPINE_WIDTH) 하고 길이를 더 길게 눕힌다.
+  const width = Math.round((160 + (hashSeed(book.title) % 4) * 14) * (photo ? 1.3 : 1)); // 160~202 (실사 208~263)
   const offset = STACK_OFFSETS[hashSeed(`${book.key}-off`) % STACK_OFFSETS.length];
   const ratio = useSpineRatio(book.sideCoverUrl, !!photo);
 
   if (ratio != null && book.sideCoverUrl) {
     // 세로 책등 사진을 -90° 돌려 눕힌다(위쪽 제목이 왼쪽으로 와 왼→오로 읽힌다).
-    const thick = photoSpineWidth(width, ratio);
+    const thick = PHOTO_SPINE_WIDTH;
     return (
       <div
         title={book.title}
@@ -303,6 +312,7 @@ function FlatBook({ book, color, photo }: { book: ShelfEntry; color: string; pho
       className="flex h-[26px] items-center rounded-[3px] border border-ink px-2.5"
       style={{
         width,
+        height: photo ? PHOTO_SPINE_WIDTH : undefined,
         backgroundColor: color,
         color: spineTextColor(color),
         transform: offset ? `translateX(${offset}px)` : undefined,

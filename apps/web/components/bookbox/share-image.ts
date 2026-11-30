@@ -8,7 +8,8 @@ import {
   TILT_DEG,
   isTilted,
   loadSpineImage,
-  photoSpineWidth,
+  PHOTO_SPINE_WIDTH,
+  photoSpineHeight,
   spineHeight,
   spineTextColor,
   spineTitle,
@@ -94,14 +95,13 @@ function drawShelf(
   const s = 2.9; // 화면 px → 이미지 px
   const gap = 2 * s;
   const endW = 12 * s;
+  // 실사는 화면과 같이 두께를 같게, 길이는 더 길게(사진이 없는 책도 같은 크기)
+  const photoMode = !!data.theme.photo;
+  const heightOf = (b: ShelfEntry) => (photoMode ? photoSpineHeight(b.title) : spineHeight(b.title));
   const leans = books.map((b, i) =>
-    isTilted(i, books.length) ? Math.ceil(spineHeight(b.title) * Math.sin((TILT_DEG * Math.PI) / 180)) * s : 0,
+    isTilted(i, books.length) ? Math.ceil(heightOf(b) * Math.sin((TILT_DEG * Math.PI) / 180)) * s : 0,
   );
-  // 책마다 폭: 실사 사진이 있으면 화면과 같은 비율 폭, 없으면 기본 책등 폭
-  const widths = books.map((b) => {
-    const img = photos.get(b.key);
-    return (img ? photoSpineWidth(spineHeight(b.title), img.naturalWidth / img.naturalHeight) : SPINE_WIDTH) * s;
-  });
+  const widths = books.map(() => (photoMode ? PHOTO_SPINE_WIDTH : SPINE_WIDTH) * s);
   const total =
     endW * 2 + gap * (books.length + 1) + widths.reduce((a, b) => a + b, 0) + leans.reduce((a, b) => a + b, 0);
   let x = (W - total) / 2;
@@ -124,7 +124,7 @@ function drawShelf(
   bookend(x);
   x += endW + gap;
   books.forEach((book, i) => {
-    const h = spineHeight(book.title) * s;
+    const h = heightOf(book) * s;
     const w = widths[i];
     const color = data.theme.spines[i % data.theme.spines.length];
     ctx.save();
@@ -177,7 +177,8 @@ function drawShelfTemplate(ctx: CanvasRenderingContext2D, data: TemplateData, fa
     [`${data.nickname}님의`, `${data.periodLabel}은`, `책 ${data.books.length}권으로`, "채워졌어요"],
     family,
   );
-  if (data.books.length > 0) drawShelf(ctx, data, family, 1480, photos);
+  // 실사는 책등이 길어(최대 242×2.9px) 제목과 겹치지 않도록 선반을 아래로 내린다.
+  if (data.books.length > 0) drawShelf(ctx, data, family, data.theme.photo ? 1640 : 1480, photos);
 }
 
 function drawGenreTemplate(ctx: CanvasRenderingContext2D, data: TemplateData, family: string) {
