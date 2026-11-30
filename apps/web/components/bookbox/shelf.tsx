@@ -5,9 +5,10 @@
  * 색감 팔레트·라인 스타일은 북박스 디자인(북박스.svg '색감' 시안) 기준.
  * 디자이너 메모: 색감은 아직 임시 — 확정되면 THEMES 값만 바꾸면 된다.
  */
+import { useEffect, useState } from "react";
 import type { ReadingRecord } from "@booktalk/api-client";
 
-export type ColorTheme = "모노톤" | "파스텔" | "컬러";
+export type ColorTheme = "모노톤" | "파스텔" | "컬러" | "실사";
 export type ViewMode = "가로" | "세로" | "펼치기";
 
 type Theme = {
@@ -17,6 +18,8 @@ type Theme = {
   bookend: string;
   /** 선반/바닥 */
   shelf: string;
+  /** 실사: 예스24 책등 사진을 쓴다(사진이 없는 책은 spines 색으로 그린다). */
+  photo?: boolean;
 };
 
 export const THEMES: Record<ColorTheme, Theme> = {
@@ -35,7 +38,70 @@ export const THEMES: Record<ColorTheme, Theme> = {
     bookend: "#DFBD8B",
     shelf: "#DFBD8B",
   },
+  "실사": {
+    spines: ["#E7E7E7", "#BFBFBF", "#D6D6D6", "#FDFDFD", "#C3C3C3"],
+    bookend: "#DFBD8B",
+    shelf: "#DFBD8B",
+    photo: true,
+  },
 };
+
+/* ---------- 실사 책등(예스24 책등 사진) ---------- */
+/**
+ * 예스24 책등 사진은 세로 400px, 폭은 책 두께만큼(약 19~70px)이다.
+ * 사진이 없는 상품은 280×400 '이미지 준비중' 대체 이미지를 주므로 폭/높이 비율로 걸러낸다.
+ */
+const MAX_SPINE_RATIO = 0.25;
+export function isRealSpineRatio(ratio: number) {
+  return ratio > 0 && ratio <= MAX_SPINE_RATIO;
+}
+/** 화면 책등 폭: 사진 비율대로 두께를 살리되 너무 얇거나 두껍지 않게. */
+export function photoSpineWidth(height: number, ratio: number) {
+  return Math.min(44, Math.max(10, Math.round(height * ratio)));
+}
+
+/** url → 폭/높이 비율(쓸 수 없으면 null). 같은 책등을 다시 그릴 때 깜빡이지 않도록 모듈에 기억한다. */
+const ratioCache = new Map<string, number | null>();
+
+/**
+ * 공유 이미지(canvas)에서도 같은 사진을 쓰므로 crossOrigin으로 받는다(예스24는 CORS 허용).
+ * 화면 <img>도 같은 모드로 받아 브라우저 캐시가 canvas를 오염시키지 않게 한다.
+ */
+export function loadSpineImage(url: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const ratio = img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0;
+      const ok = isRealSpineRatio(ratio);
+      ratioCache.set(url, ok ? ratio : null);
+      resolve(ok ? img : null);
+    };
+    img.onerror = () => {
+      ratioCache.set(url, null);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
+/** 실사 책등 비율. 로딩 중이거나 쓸 수 없으면 null(그동안은 그린 책등을 보여 준다). */
+function useSpineRatio(url: string | null, enabled: boolean): number | null {
+  const [ratio, setRatio] = useState<number | null>(() => (url ? ratioCache.get(url) ?? null : null));
+  useEffect(() => {
+    if (!enabled || !url) return;
+    if (ratioCache.has(url)) {
+      setRatio(ratioCache.get(url) ?? null);
+      return;
+    }
+    let alive = true;
+    loadSpineImage(url).then(() => alive && setRatio(ratioCache.get(url) ?? null));
+    return () => {
+      alive = false;
+    };
+  }, [url, enabled]);
+  return enabled && url ? ratio : null;
+}
 
 /** 어두운 책등(컬러 팔레트의 진한 보라 등)에는 흰 글자를 쓴다. */
 export function spineTextColor(bg: string) {
@@ -58,6 +124,8 @@ export type ShelfEntry = {
   author: string | null;
   publisher: string | null;
   coverImageUrl: string | null;
+  /** 예스24 책등 사진(실사 모드). 없거나 대체 이미지면 그린 책등으로 대신한다. */
+  sideCoverUrl: string | null;
   myWords: string[];
   genres: string[];
   /** 책 장르(예스24 분야, 예: 소설/시/희곡). 분류 정보가 없으면 null */
@@ -73,6 +141,7 @@ export function toShelfEntry(record: ReadingRecord): ShelfEntry {
     author: record.book.author,
     publisher: record.book.publisher,
     coverImageUrl: record.book.coverImageUrl,
+    sideCoverUrl: record.book.sideCoverUrl,
     myWords: record.myWords,
     genres: record.genres,
     genre: record.book.genre,
@@ -98,9 +167,31 @@ export function isTilted(index: number, count: number) {
 export const TILT_DEG = 4;
 
 /* ---------- 세워둔 책등 ---------- */
-function BookSpine({ book, color, tilt }: { book: ShelfEntry; color: string; tilt: boolean }) {
+function BookSpine({ book, color, tilt, photo }: { book: ShelfEntry; color: string; tilt: boolean; photo?: boolean }) {
   const height = spineHeight(book.title);
   const ink = spineTextColor(color);
+  const ratio = useSpineRatio(book.sideCoverUrl, !!photo);
+  const lean = tilt ? Math.ceil(height * Math.sin((TILT_DEG * Math.PI) / 180)) : undefined;
+
+  if (ratio != null && book.sideCoverUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={book.sideCoverUrl}
+        crossOrigin="anonymous"
+        alt={book.title}
+        title={book.title}
+        className="shrink-0 origin-bottom-left rounded-[2px] object-fill shadow-[0_0_0_1px_rgba(0,0,0,0.15)]"
+        style={{
+          width: photoSpineWidth(height, ratio),
+          height,
+          transform: tilt ? `rotate(${TILT_DEG}deg)` : undefined,
+          marginRight: lean,
+        }}
+      />
+    );
+  }
+
   return (
     <div
       title={book.title}
@@ -161,6 +252,7 @@ export function ShelfView({ books, theme }: { books: ShelfEntry[]; theme: Theme 
             book={book}
             color={theme.spines[i % theme.spines.length]}
             tilt={isTilted(i, books.length)}
+            photo={theme.photo}
           />
         ))}
         <Bookend color={theme.bookend} />
@@ -173,9 +265,38 @@ export function ShelfView({ books, theme }: { books: ShelfEntry[]; theme: Theme 
 /* ---------- 세로쌓기(눕혀 쌓기) ---------- */
 const STACK_OFFSETS = [0, 0, -6, 8, 0, -10, 5, 0, 10, -4];
 
-function FlatBook({ book, color }: { book: ShelfEntry; color: string }) {
+function FlatBook({ book, color, photo }: { book: ShelfEntry; color: string; photo?: boolean }) {
   const width = 160 + (hashSeed(book.title) % 4) * 14; // 160~202
   const offset = STACK_OFFSETS[hashSeed(`${book.key}-off`) % STACK_OFFSETS.length];
+  const ratio = useSpineRatio(book.sideCoverUrl, !!photo);
+
+  if (ratio != null && book.sideCoverUrl) {
+    // 세로 책등 사진을 -90° 돌려 눕힌다(위쪽 제목이 왼쪽으로 와 왼→오로 읽힌다).
+    const thick = photoSpineWidth(width, ratio);
+    return (
+      <div
+        title={book.title}
+        className="relative overflow-hidden rounded-[2px] shadow-[0_0_0_1px_rgba(0,0,0,0.15)]"
+        style={{ width, height: thick, transform: offset ? `translateX(${offset}px)` : undefined }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={book.sideCoverUrl}
+          crossOrigin="anonymous"
+          alt={book.title}
+          className="absolute max-w-none object-fill"
+          style={{
+            width: thick,
+            height: width,
+            left: (width - thick) / 2,
+            top: (thick - width) / 2,
+            transform: "rotate(-90deg)",
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       title={book.title}
@@ -202,7 +323,7 @@ export function StackView({ books, theme }: { books: ShelfEntry[]; theme: Theme 
       {/* 먼저 읽은 책이 맨 아래에 깔리도록 역순으로 쌓는다 */}
       <div className="mb-1 flex flex-col-reverse items-center gap-1">
         {books.map((book, i) => (
-          <FlatBook key={book.key} book={book} color={theme.spines[i % theme.spines.length]} />
+          <FlatBook key={book.key} book={book} color={theme.spines[i % theme.spines.length]} photo={theme.photo} />
         ))}
       </div>
       <ShelfBoard color={theme.shelf} />

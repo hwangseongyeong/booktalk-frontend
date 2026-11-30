@@ -7,6 +7,8 @@ import {
   SPINE_WIDTH,
   TILT_DEG,
   isTilted,
+  loadSpineImage,
+  photoSpineWidth,
   spineHeight,
   spineTextColor,
   spineTitle,
@@ -19,8 +21,11 @@ export type TemplateData = {
   nickname: string;
   periodLabel: string;
   books: ShelfEntry[];
-  theme: { spines: string[]; bookend: string; shelf: string };
+  theme: { spines: string[]; bookend: string; shelf: string; photo?: boolean };
 };
+
+/** 실사 모드에서 책 key → 쓸 수 있는 책등 사진. */
+type SpinePhotos = Map<string, HTMLImageElement>;
 
 const W = 1080;
 const H = 1920;
@@ -78,7 +83,13 @@ function drawHeading(ctx: CanvasRenderingContext2D, eyebrow: string, lines: stri
   lines.forEach((line, i) => ctx.fillText(line, PAD, 330 + i * 140));
 }
 
-function drawShelf(ctx: CanvasRenderingContext2D, data: TemplateData, family: string, baseY: number) {
+function drawShelf(
+  ctx: CanvasRenderingContext2D,
+  data: TemplateData,
+  family: string,
+  baseY: number,
+  photos: SpinePhotos,
+) {
   const books = data.books.slice(-10); // 책장 화면과 같이 최근 10권
   const s = 2.9; // 화면 px → 이미지 px
   const gap = 2 * s;
@@ -86,8 +97,13 @@ function drawShelf(ctx: CanvasRenderingContext2D, data: TemplateData, family: st
   const leans = books.map((b, i) =>
     isTilted(i, books.length) ? Math.ceil(spineHeight(b.title) * Math.sin((TILT_DEG * Math.PI) / 180)) * s : 0,
   );
+  // 책마다 폭: 실사 사진이 있으면 화면과 같은 비율 폭, 없으면 기본 책등 폭
+  const widths = books.map((b) => {
+    const img = photos.get(b.key);
+    return (img ? photoSpineWidth(spineHeight(b.title), img.naturalWidth / img.naturalHeight) : SPINE_WIDTH) * s;
+  });
   const total =
-    endW * 2 + gap * (books.length + 1) + books.length * SPINE_WIDTH * s + leans.reduce((a, b) => a + b, 0);
+    endW * 2 + gap * (books.length + 1) + widths.reduce((a, b) => a + b, 0) + leans.reduce((a, b) => a + b, 0);
   let x = (W - total) / 2;
   const lw = 3;
   ctx.lineWidth = lw;
@@ -109,11 +125,18 @@ function drawShelf(ctx: CanvasRenderingContext2D, data: TemplateData, family: st
   x += endW + gap;
   books.forEach((book, i) => {
     const h = spineHeight(book.title) * s;
-    const w = SPINE_WIDTH * s;
+    const w = widths[i];
     const color = data.theme.spines[i % data.theme.spines.length];
     ctx.save();
     ctx.translate(x, baseY);
     if (leans[i]) ctx.rotate((TILT_DEG * Math.PI) / 180);
+    const photo = photos.get(book.key);
+    if (photo) {
+      ctx.drawImage(photo, 0, -h, w, h);
+      ctx.restore();
+      x += w + leans[i] + gap;
+      return;
+    }
     roundRect(ctx, 0, -h, w, h, 3 * s);
     ctx.fillStyle = color;
     ctx.fill();
@@ -147,14 +170,14 @@ function drawShelf(ctx: CanvasRenderingContext2D, data: TemplateData, family: st
   ctx.textAlign = "left";
 }
 
-function drawShelfTemplate(ctx: CanvasRenderingContext2D, data: TemplateData, family: string) {
+function drawShelfTemplate(ctx: CanvasRenderingContext2D, data: TemplateData, family: string, photos: SpinePhotos) {
   drawHeading(
     ctx,
     "나의 책장",
     [`${data.nickname}님의`, `${data.periodLabel}은`, `책 ${data.books.length}권으로`, "채워졌어요"],
     family,
   );
-  if (data.books.length > 0) drawShelf(ctx, data, family, 1480);
+  if (data.books.length > 0) drawShelf(ctx, data, family, 1480, photos);
 }
 
 function drawGenreTemplate(ctx: CanvasRenderingContext2D, data: TemplateData, family: string) {
@@ -223,6 +246,27 @@ function drawGenreTemplate(ctx: CanvasRenderingContext2D, data: TemplateData, fa
 /** 템플릿을 그린 canvas를 돌려준다(웹폰트 로딩을 기다린 뒤 그림). */
 export async function renderTemplate(kind: TemplateKind, data: TemplateData): Promise<HTMLCanvasElement> {
   if (typeof document !== "undefined" && document.fonts?.ready) await document.fonts.ready;
+  const photos = kind === "shelf" && data.theme.photo ? await loadPhotos(data.books.slice(-10)) : new Map();
+  const canvas = draw(kind, data, photos);
+  // 사진 때문에 canvas가 오염되면(CORS 실패) 저장·공유가 막히므로, 그때는 사진 없이 다시 그린다.
+  if (photos.size > 0) {
+    try {
+      canvas.getContext("2d")!.getImageData(0, 0, 1, 1);
+    } catch {
+      return draw(kind, data, new Map());
+    }
+  }
+  return canvas;
+}
+
+async function loadPhotos(books: ShelfEntry[]): Promise<SpinePhotos> {
+  const entries = await Promise.all(
+    books.map(async (b) => [b.key, b.sideCoverUrl ? await loadSpineImage(b.sideCoverUrl) : null] as const),
+  );
+  return new Map(entries.filter((e): e is readonly [string, HTMLImageElement] => e[1] != null));
+}
+
+function draw(kind: TemplateKind, data: TemplateData, photos: SpinePhotos): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -230,7 +274,7 @@ export async function renderTemplate(kind: TemplateKind, data: TemplateData): Pr
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, W, H);
   const family = fontFamily();
-  if (kind === "shelf") drawShelfTemplate(ctx, data, family);
+  if (kind === "shelf") drawShelfTemplate(ctx, data, family, photos);
   else drawGenreTemplate(ctx, data, family);
   // 하단 워터마크
   ctx.fillStyle = "#9A9A9A";

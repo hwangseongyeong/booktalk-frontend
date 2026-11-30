@@ -291,6 +291,7 @@ export default function BookBoxPage() {
                 { value: "모노톤", label: "모노톤" },
                 { value: "파스텔", label: "파스텔" },
                 { value: "컬러", label: "컬러" },
+                { value: "실사", label: "실사" },
               ]}
               onChange={setColorTheme}
             />
