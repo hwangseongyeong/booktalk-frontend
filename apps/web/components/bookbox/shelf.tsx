@@ -67,6 +67,14 @@ export function photoSpineHeight(title: string) {
   return Math.round(spineHeight(title) * 1.3); // 195~242
 }
 
+/**
+ * 저장된 주소는 예스24 '/SIDE/L'(높이 400px)이라 폰 화면(3배 밀도)에서 늘어나 흐려진다.
+ * 같은 이미지의 '/SIDE/XL'(높이 1200px)로 바꿔 받는다. 비율은 같고, '이미지 준비중'은 420×600이라 계속 걸러진다.
+ */
+export function hiResSpineUrl(url: string): string {
+  return url.replace(/\/SIDE\/L$/i, "/SIDE/XL");
+}
+
 /** url → 폭/높이 비율(쓸 수 없으면 null). 같은 책등을 다시 그릴 때 깜빡이지 않도록 모듈에 기억한다. */
 const ratioCache = new Map<string, number | null>();
 
@@ -88,7 +96,7 @@ export function loadSpineImage(url: string): Promise<HTMLImageElement | null> {
       ratioCache.set(url, null);
       resolve(null);
     };
-    img.src = url;
+    img.src = hiResSpineUrl(url);
   });
 }
 
@@ -185,7 +193,7 @@ function BookSpine({ book, color, tilt, photo }: { book: ShelfEntry; color: stri
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={book.sideCoverUrl}
+        src={hiResSpineUrl(book.sideCoverUrl)}
         crossOrigin="anonymous"
         alt={book.title}
         title={book.title}
@@ -290,7 +298,7 @@ function FlatBook({ book, color, photo }: { book: ShelfEntry; color: string; pho
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={book.sideCoverUrl}
+          src={hiResSpineUrl(book.sideCoverUrl)}
           crossOrigin="anonymous"
           alt={book.title}
           className="absolute max-w-none object-fill"
