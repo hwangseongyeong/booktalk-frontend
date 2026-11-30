@@ -243,7 +243,7 @@ export default function BookBoxPage() {
               tab === t ? "border-b-2 border-ink text-ink" : "text-muted"
             }`}
           >
-            {t === "디자인" ? "내 책장 꾸미기(디자인)" : "리딩 데이터(통계)"}
+            {t === "디자인" ? "내 책장 꾸미기" : "리딩 데이터"}
           </button>
         ))}
       </div>
