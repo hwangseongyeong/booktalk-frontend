@@ -5,12 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient, authStorage, resolveAssetUrl, type ReadingRecord } from "@booktalk/api-client";
 import { useRequireAuth } from "../../lib/useRequireAuth";
-import {
-  ClosedBookIcon,
-  OpenBookIcon,
-  StackedBooksIcon,
-  TrashIcon,
-} from "../../components/icons";
+import { TrashIcon } from "../../components/icons";
 import { BottomNav } from "../../components/bottom-nav";
 import { NotifyAndAddBookActions } from "../../components/header-actions";
 
@@ -43,7 +38,7 @@ function TrashButton({ onClick, busy }: { onClick: () => void; busy: boolean }) 
       disabled={busy}
       aria-label="삭제"
       title="삭제"
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:text-ink disabled:opacity-50"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-ink-soft transition-colors hover:bg-neutral-300 disabled:opacity-50"
     >
       {busy ? "…" : <TrashIcon size={14} />}
     </button>
@@ -176,22 +171,28 @@ function ReviewList({ books }: { books: ShelfEntry[] }) {
 }
 
 // ---------- 탭별 빈 상태 ----------
+/** 빈 상태 아이콘(12/01 요청 시안에서 추출한 PNG: public/images/empty/*.png) */
+function EmptyIcon({ name }: { name: "reading" | "completed" | "wishlist" }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={`/images/empty/${name}.png`} alt="" width={64} height={64} className="h-16 w-16" />;
+}
+
 const EMPTY_CONFIG: Record<
   ShelfTab,
   { icon: ReactNode; title: string; subtitle: [string, string] }
 > = {
   "독서중": {
-    icon: <OpenBookIcon size={56} className="text-ink" />,
+    icon: <EmptyIcon name="reading" />,
     title: "아직 독서중인 책이 없어요",
     subtitle: ["요즘 펼친 책을 등록하고", "오늘의 독서를 기록해보세요"],
   },
   "완독책": {
-    icon: <ClosedBookIcon size={56} className="text-ink" />,
+    icon: <EmptyIcon name="completed" />,
     title: "아직 완독한 책이 없어요",
     subtitle: ["요즘 펼친 책을 등록하고", "오늘의 독서를 기록해보세요"],
   },
   "담아둔책": {
-    icon: <StackedBooksIcon size={56} className="text-ink" />,
+    icon: <EmptyIcon name="wishlist" />,
     title: "아직 담아둔 책이 없어요",
     subtitle: ["요즘 펼친 책을 등록하고", "오늘의 독서를 기록해보세요"],
   },
@@ -276,11 +277,26 @@ function WishlistCard({
   return (
     <div className="flex flex-col gap-2">
       <Cover book={book} />
-      <div className="flex items-center gap-1">
-        <button type="button" onClick={onStart} disabled={starting} className={GRAY_PILL}>
+      {/* 12/01 요청: [읽기 시작  ×] 한 덩어리 회색 알약 */}
+      <div className="flex items-center rounded-full bg-neutral-200">
+        <button
+          type="button"
+          onClick={onStart}
+          disabled={starting}
+          className="min-w-0 flex-1 py-1.5 pl-3 text-center text-[11px] font-bold text-ink disabled:opacity-50"
+        >
           {starting ? "시작 중..." : "읽기 시작"}
         </button>
-        <TrashButton onClick={onCancel} busy={canceling} />
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={canceling}
+          aria-label="삭제"
+          title="삭제"
+          className="flex h-7 w-7 shrink-0 items-center justify-center text-xs font-bold text-ink-soft hover:text-ink disabled:opacity-50"
+        >
+          {canceling ? "…" : "✕"}
+        </button>
       </div>
     </div>
   );
@@ -409,12 +425,12 @@ export default function ShelfPage() {
       </p>
 
       {/* 탭 */}
-      <div className="mt-5 flex gap-6 border-b border-fill-strong px-5">
+      <div className="mt-5 flex border-b border-fill-strong px-5">
         {(["독서중", "완독책", "담아둔책"] as ShelfTab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`pb-2.5 text-lg font-bold transition-colors ${
+            className={`flex-1 pb-2.5 text-center text-lg font-bold transition-colors ${
               tab === t ? "border-b-2 border-ink text-ink" : "text-muted"
             }`}
           >

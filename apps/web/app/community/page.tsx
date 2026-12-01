@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   apiClient,
@@ -10,10 +10,9 @@ import {
 } from "@booktalk/api-client";
 import { useRequireAuth } from "../../lib/useRequireAuth";
 import { formatDday } from "../../lib/meetings";
-import { shareMeetingToKakao } from "../../lib/kakao";
 import { BottomNav } from "../../components/bottom-nav";
-import { BellIcon, PlusIcon, SquarePlusIcon, UserPlusIcon } from "../../components/icons";
-import { HeaderAction, HEADER_ICON_SIZE } from "../../components/header-actions";
+import { PlusIcon } from "../../components/icons";
+import { NotifyAndAddBookActions } from "../../components/header-actions";
 import { getLastSeenMessageId } from "../../lib/chatSeen";
 import { ReadingModeBadge, MeetingCover } from "../../components/community";
 
@@ -48,7 +47,7 @@ function BookNoteCard({
           onOpen(note);
         }
       }}
-      className="flex cursor-pointer gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm transition-shadow hover:shadow-md"
+      className="flex cursor-pointer gap-3 rounded-2xl border border-gray-200 bg-white p-3 transition-colors hover:bg-gray-50"
     >
       <MeetingCover
         title={note.book?.title ?? ""}
@@ -86,7 +85,7 @@ function MeetingListCard({ meeting, hasNewTalk }: { meeting: Meeting; hasNewTalk
   return (
     <Link
       href={`/community/${meeting.id}/chat`}
-      className="relative flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
+      className="relative flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-4 transition-colors hover:bg-gray-50"
     >
       <MeetingCover
         title={meeting.book.title}
@@ -96,14 +95,21 @@ function MeetingListCard({ meeting, hasNewTalk }: { meeting: Meeting; hasNewTalk
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
-          <ReadingModeBadge mode={meeting.readingMode} />
+          <span className="flex items-center gap-1.5">
+            <ReadingModeBadge mode={meeting.readingMode} />
+            {/* 새 톡: 빨간 (N) 표시 */}
+            {hasNewTalk && (
+              <span
+                aria-label="새 톡"
+                className="flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold leading-none text-white"
+              >
+                N
+              </span>
+            )}
+          </span>
           <span className="shrink-0 text-sm font-bold text-gray-900">{formatDday(meeting.dday)}</span>
         </div>
-        <p className="mt-1.5 flex items-center gap-1.5 text-base font-bold text-gray-900">
-          <span className="truncate">{meeting.name}</span>
-          {/* 새 톡: 카톡처럼 빨간 점 */}
-          {hasNewTalk && <span aria-label="새 톡" className="h-2 w-2 shrink-0 rounded-full bg-red-500" />}
-        </p>
+        <p className="mt-1.5 truncate text-base font-bold text-gray-900">{meeting.name}</p>
         <p className="mt-0.5 truncate text-sm text-gray-400">
           {meeting.book.title}
           {meeting.book.author ? ` • ${meeting.book.author}` : ""}
@@ -140,38 +146,17 @@ function EmptyState({
   );
 }
 
-/** 상단 원형 액션 버튼 (올리기 옆에 나란히). 아이콘은 추후 추가 — 지금은 빈 동그라미. */
-function CircleAction({
-  label,
-  onClick,
-  href,
-  children,
-}: {
-  label: string;
-  onClick?: () => void;
-  href?: string;
-  children?: ReactNode;
-}) {
-  const circle = (
-    <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-dashed border-gray-300 text-gray-400">
-      {children}
-    </span>
-  );
-  const labelEl = <span className="text-xs font-bold text-gray-700">{label}</span>;
-  const cls = "flex flex-col items-center gap-1.5";
-  if (href) {
-    return (
-      <Link href={href} className={cls} aria-label={label}>
-        {circle}
-        {labelEl}
-      </Link>
-    );
-  }
+/** 오른쪽 아래 노란 원형 버튼(+) — 탭별로 모임 만들기 / 기록하기 (12/01 요청) */
+function FloatingAction({ label, href }: { label: string; href: string }) {
   return (
-    <button type="button" onClick={onClick} className={cls} aria-label={label}>
-      {circle}
-      {labelEl}
-    </button>
+    <div className="pointer-events-none fixed bottom-24 left-1/2 z-40 flex w-full max-w-md -translate-x-1/2 justify-end px-5">
+      <Link href={href} aria-label={label} className="pointer-events-auto flex flex-col items-center gap-1">
+        <span className="flex h-14 w-14 items-center justify-center rounded-full border border-ink bg-point text-ink">
+          <PlusIcon size={22} />
+        </span>
+        <span className="text-[11px] font-bold text-gray-700">{label}</span>
+      </Link>
+    </div>
   );
 }
 
@@ -200,10 +185,6 @@ function CommunityPageInner() {
   const [notes, setNotes] = useState<BookNote[]>([]);
   const [notesLoading, setNotesLoading] = useState(true);
   const [notesError, setNotesError] = useState<string | null>(null);
-
-  // 카카오톡 친구초대: 모임이 여러 개일 때 고르는 시트 + 공유 진행 상태
-  const [invitePickerOpen, setInvitePickerOpen] = useState(false);
-  const [inviting, setInviting] = useState(false);
 
   // 함께 북톡 = 참여 중인 모임 목록
   useEffect(() => {
@@ -274,46 +255,6 @@ function CommunityPageInner() {
     }
   }
 
-  // 카카오톡 친구초대 — 내 모임의 비공개 초대 링크를 카카오톡으로 공유한다.
-  // 모임이 없으면 만들기로 유도하고, 여러 개면 어떤 모임으로 초대할지 고른다.
-  function handleInviteToKakao() {
-    if (meetings.length === 0) {
-      if (window.confirm("초대할 모임이 없어요. 모임을 먼저 만들까요?")) {
-        router.push("/community/new");
-      }
-      return;
-    }
-    if (meetings.length === 1) {
-      inviteToMeeting(meetings[0]);
-      return;
-    }
-    setInvitePickerOpen(true);
-  }
-
-  // 선택한 모임의 초대 토큰을 조회해 카카오톡으로 공유한다. (토큰은 상세에만 내려온다)
-  async function inviteToMeeting(meeting: Meeting) {
-    if (inviting) return;
-    setInviting(true);
-    try {
-      const detail = await apiClient.getMeeting(meeting.id);
-      if (!detail.inviteToken) {
-        window.alert("초대 링크를 불러오지 못했어요.");
-        return;
-      }
-      await shareMeetingToKakao({
-        url: `${window.location.origin}/community/invite/${detail.inviteToken}`,
-        meetingName: detail.name,
-        bookTitle: detail.book.title,
-        coverImageUrl: detail.book.coverImageUrl,
-      });
-      setInvitePickerOpen(false);
-    } catch (e) {
-      window.alert(e instanceof Error ? e.message : "초대 공유에 실패했어요.");
-    } finally {
-      setInviting(false);
-    }
-  }
-
   if (!ready) return null;
 
   const hasMeetings = meetings.length > 0;
@@ -323,18 +264,9 @@ function CommunityPageInner() {
       {/* 헤더 */}
       <header className="flex items-start justify-between">
         <h1 className="text-3xl font-bold tracking-tight text-gray-900">북메이트</h1>
-        {/* 모임 만들기·초대하기는 하단보다 잘 보이도록 알림 옆에 둔다 */}
+        {/* 12/01 요청: 다른 탭 화면과 같은 알림·책등록. 모임 만들기는 오른쪽 아래 버튼, 초대는 모임 상세에서 */}
         <div className="flex items-center gap-4">
-          <HeaderAction label="모임 만들기" href="/community/new">
-            <SquarePlusIcon size={HEADER_ICON_SIZE} />
-          </HeaderAction>
-          <HeaderAction label="초대하기" onClick={handleInviteToKakao}>
-            <UserPlusIcon size={HEADER_ICON_SIZE} />
-          </HeaderAction>
-          {/* 알림 화면은 준비 중 */}
-          <HeaderAction label="알림">
-            <BellIcon size={HEADER_ICON_SIZE} />
-          </HeaderAction>
+          <NotifyAndAddBookActions />
         </div>
       </header>
 
@@ -343,21 +275,10 @@ function CommunityPageInner() {
         책으로 연결되고, 이야기로 가까워지는 우리
       </p>
 
-      {/* 상단 원형 액션: 올리기 + 탭별 액션 (아이콘은 추후, 지금은 빈 동그라미) */}
-      <div className="mt-5 flex gap-4">
-        <CircleAction label="올리기" onClick={() => window.alert("준비 중이에요.")}>
-          <PlusIcon size={20} />
-        </CircleAction>
-        {tab === "혼자 북톡" && (
-          <CircleAction label="기록 남기기" onClick={() => router.push("/community/record")} />
-        )}
-      </div>
-
       {/* 탭 */}
       <div className="mt-5 flex border-b border-gray-200">
         {(["함께 북톡", "혼자 북톡"] as BookmateTab[]).map((t) => {
           const active = tab === t;
-          const count = t === "함께 북톡" ? meetings.length : notes.length;
           return (
             <button
               key={t}
@@ -368,7 +289,7 @@ function CommunityPageInner() {
                   : "border-transparent font-medium text-gray-400"
               }`}
             >
-              {t} {count}
+              {t}
             </button>
           );
         })}
@@ -383,7 +304,8 @@ function CommunityPageInner() {
             ) : error ? (
               <p className="py-16 text-center text-sm text-red-600">{error}</p>
             ) : hasMeetings ? (
-              <div className="mt-5 flex flex-col gap-4">
+              <div className="mt-3 flex flex-col gap-4">
+                <p className="text-right text-xs font-medium text-gray-400">{meetings.length}개의 모임 운영중</p>
                 {meetings.map((m) => (
                   <MeetingListCard key={m.id} meeting={m} hasNewTalk={newTalkIds.has(m.id)} />
                 ))}
@@ -428,48 +350,10 @@ function CommunityPageInner() {
         )}
       </div>
 
-      {/* 카카오톡 친구초대 — 모임이 여러 개일 때 선택 시트 */}
-      {invitePickerOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
-          onClick={() => !inviting && setInvitePickerOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-t-2xl bg-white p-5 pb-8"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-base font-bold text-gray-900">어떤 모임으로 초대할까요?</p>
-            <p className="mt-1 text-sm text-gray-400">카카오톡으로 초대 링크를 보내요.</p>
-            <div className="mt-4 flex flex-col gap-2">
-              {meetings.map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => inviteToMeeting(m)}
-                  disabled={inviting}
-                  className="flex items-center gap-3 rounded-2xl border border-gray-200 p-3 text-left transition-colors hover:bg-gray-50 disabled:opacity-50"
-                >
-                  <MeetingCover
-                    title={m.book.title}
-                    coverImageUrl={m.book.coverImageUrl ?? m.book.spineImageUrl}
-                    primaryColor={m.book.primaryColor}
-                    className="h-16 w-11 shrink-0"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-gray-900">{m.name}</span>
-                    <span className="block truncate text-xs text-gray-400">{m.book.title}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-            <button
-              onClick={() => setInvitePickerOpen(false)}
-              disabled={inviting}
-              className="mt-4 w-full rounded-full border border-gray-300 py-3 text-sm font-bold text-gray-600 disabled:opacity-50"
-            >
-              닫기
-            </button>
-          </div>
-        </div>
+      {tab === "함께 북톡" ? (
+        <FloatingAction label="모임만들기" href="/community/new" />
+      ) : (
+        <FloatingAction label="기록하기" href="/community/record" />
       )}
 
       <BottomNav />

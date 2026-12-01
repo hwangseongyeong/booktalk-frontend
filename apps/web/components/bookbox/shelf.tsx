@@ -22,26 +22,29 @@ type Theme = {
   photo?: boolean;
 };
 
+/** 책장(선반·북엔드)은 색감과 상관없이 회색으로 고정(12/01 요청: 책장 = 회색 기본값). */
+const SHELF_GRAY = { bookend: "#D9D9D9", shelf: "#E0E0E0" } as const;
+
 export const THEMES: Record<ColorTheme, Theme> = {
   "모노톤": {
     spines: ["#E7E7E7", "#BFBFBF", "#D6D6D6", "#FDFDFD", "#C3C3C3"],
-    bookend: "#D9D9D9",
-    shelf: "#E0E0E0",
+    bookend: SHELF_GRAY.bookend,
+    shelf: SHELF_GRAY.shelf,
   },
   "파스텔": {
     spines: ["#F7CF87", "#FFFEAC", "#FFFDE8", "#D8EAF6", "#E0F3C7", "#FFE1FC"],
-    bookend: "#DFBD8B",
-    shelf: "#DFBD8B",
+    bookend: SHELF_GRAY.bookend,
+    shelf: SHELF_GRAY.shelf,
   },
   "컬러": {
     spines: ["#A79ABB", "#E3B0C6", "#716387", "#E7D36D", "#D7AF9A", "#B3DD91", "#BE529E", "#64CCE5"],
-    bookend: "#DFBD8B",
-    shelf: "#DFBD8B",
+    bookend: SHELF_GRAY.bookend,
+    shelf: SHELF_GRAY.shelf,
   },
   "실사": {
     spines: ["#E7E7E7", "#BFBFBF", "#D6D6D6", "#FDFDFD", "#C3C3C3"],
-    bookend: "#DFBD8B",
-    shelf: "#DFBD8B",
+    bookend: SHELF_GRAY.bookend,
+    shelf: SHELF_GRAY.shelf,
     photo: true,
   },
 };
@@ -64,7 +67,7 @@ export function isRealSpineRatio(ratio: number) {
  */
 export const PHOTO_SPINE_WIDTH = SPINE_WIDTH_BASE; // 그린 책등과 같은 두께
 export function photoSpineHeight(title: string) {
-  return Math.round(spineHeight(title) * 1.3); // 195~242
+  return Math.round(spineHeight(title) * 1.15); // 196~237
 }
 
 /**
@@ -169,10 +172,11 @@ export function toShelfEntry(record: ReadingRecord): ShelfEntry {
 // 10권 + 북엔드가 모바일 카드 폭(약 320px)에 들어가도록 잡은 폭
 export const SPINE_WIDTH = SPINE_WIDTH_BASE;
 export function spineHeight(title: string) {
-  return 150 + (hashSeed(title) % 4) * 12; // 150~186
+  return 170 + (hashSeed(title) % 4) * 12; // 170~206 (제목이 덜 잘리도록 12/01 키움)
 }
 export function spineTitle(title: string, height: number) {
-  const maxChars = Math.min(12, Math.max(8, Math.floor((height - 44) / 11)));
+  // 12/01 요청: 예전보다 3글자씩 더 보이게(글자 10px·줄간격 1, 출판사는 아래 가로 한 줄)
+  const maxChars = Math.min(17, Math.max(11, Math.floor((height - 44) / 11) + 3));
   return title.length > maxChars ? `${title.slice(0, maxChars - 1)}…` : title;
 }
 /** 가운데 한 권만 살짝 기울인다(디자인: 두 권이 기대어 있는 느낌). */
@@ -222,7 +226,7 @@ function BookSpine({ book, color, tilt, photo }: { book: ShelfEntry; color: stri
         marginRight: tilt ? Math.ceil(height * Math.sin((TILT_DEG * Math.PI) / 180)) : undefined,
       }}
     >
-      <span className="flex flex-col items-center leading-[1.1]">
+      <span className="flex flex-col items-center leading-none">
         {Array.from(spineTitle(book.title, height).replace(/\s/g, "")).map((char, i) => (
           <span key={i} className="text-[10px] font-bold">
             {char}
@@ -230,12 +234,9 @@ function BookSpine({ book, color, tilt, photo }: { book: ShelfEntry; color: stri
         ))}
       </span>
       {book.publisher && (
-        <span className="flex flex-col items-center leading-[1.05] opacity-80">
-          {Array.from(book.publisher.slice(0, 2)).map((char, i) => (
-            <span key={i} className="text-[7px] font-bold">
-              {char}
-            </span>
-          ))}
+        // 출판사는 가로로 한 줄(책등 폭에 맞춰 앞 3글자)
+        <span className="w-full whitespace-nowrap text-center text-[6.5px] font-bold leading-none opacity-80">
+          {book.publisher.replace(/s/g, "").slice(0, 3)}
         </span>
       )}
     </div>
@@ -246,7 +247,8 @@ function Bookend({ color }: { color: string }) {
   return (
     <span
       aria-hidden
-      className="h-[92px] w-3 shrink-0 self-end rounded-t-full border border-b-0 border-ink"
+      // mx-1.5: 책과 북엔드 사이를 조금 띄운다(12/01 요청)
+      className="mx-1.5 h-[92px] w-3 shrink-0 self-end rounded-t-full border border-b-0 border-ink"
       style={{ backgroundColor: color }}
     />
   );

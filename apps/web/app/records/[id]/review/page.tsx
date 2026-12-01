@@ -167,7 +167,7 @@ export default function ReviewPage() {
                   onClick={() => setReadAmount(value)}
                   className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
                     readAmount === value
-                      ? "border-gray-900 bg-gray-900 text-white"
+                      ? "border-gray-400 bg-point text-gray-900"
                       : "border-gray-300 text-gray-500 hover:bg-gray-50"
                   }`}
                 >
@@ -202,7 +202,7 @@ export default function ReviewPage() {
           <h2 className="mt-6 text-2xl font-extrabold text-gray-900">
             나의 감상 태그<span>*</span>
           </h2>
-          <WordSection title="감정·분위기" hint="어떤 느낌이 남았나요?" options={FEELINGS} selected={feelings} onToggle={toggleFeeling(setFeelings)} />
+          <WordSection hint="어떤 느낌이 남았나요?!" options={FEELINGS} selected={feelings} onToggle={toggleFeeling(setFeelings)} />
 
           {/* 나의 한줄평 */}
           <h2 className="mt-7 text-xl font-extrabold text-gray-900">
@@ -223,7 +223,7 @@ export default function ReviewPage() {
             <button
               onClick={handleSave}
               disabled={!canSubmit}
-              className="w-full rounded-full bg-neutral-200 py-4 text-base font-bold text-gray-900 transition-colors hover:bg-neutral-300 disabled:opacity-40"
+              className="w-full rounded-full border border-gray-900 bg-point py-4 text-base font-bold text-gray-900 transition hover:brightness-95 disabled:opacity-40"
             >
               {submitting ? "저장 중..." : "수정 완료"}
             </button>

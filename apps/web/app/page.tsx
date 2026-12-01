@@ -57,7 +57,7 @@ function Stars({ rating }: { rating: number }) {
 /** 진행 중 카드의 도서 표지(표지 없으면 책등 → 회색 자리표시). */
 function BookCover({ book }: { book: ReadingRecord["book"] }) {
   const image = book.coverImageUrl ?? resolveAssetUrl(book.spineImageUrl);
-  const cls = "h-[140px] w-[104px] shrink-0 rounded-md border border-ink";
+  const cls = "h-[140px] w-[104px] shrink-0 rounded-md";
   if (image) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
@@ -250,7 +250,7 @@ export default function HomePage() {
         {loading ? (
           <p className="mt-4 text-sm text-muted">불러오는 중...</p>
         ) : completed.length === 0 ? (
-          <div className="mt-4 flex flex-col items-center gap-2 rounded-card border-bold border-dashed border-muted-light bg-paper px-6 py-10 text-center">
+          <div className="mt-4 flex flex-col items-center gap-2 rounded-card border border-dashed border-neutral-400 bg-paper px-6 py-10 text-center">
             <p className="text-base font-bold text-ink">아직 남긴 리뷰가 없어요</p>
             <p className="text-sm font-medium text-muted">완독한 책의 짧은 한 줄 리뷰를 남겨보세요</p>
             <Link href="/shelf" className={`${THIN_PILL} mt-4 bg-paper-pure px-6 py-2.5`}>

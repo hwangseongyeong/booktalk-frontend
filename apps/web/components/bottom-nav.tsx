@@ -42,7 +42,7 @@ export function BottomNav() {
         const inner = (
           <span className="flex flex-1 flex-col items-center justify-center gap-1.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/images/nav/${icon}.png`} alt="" className={`h-9 w-auto ${opacity}`} />
+            <img src={`/images/nav/${icon}.png`} alt="" className={`h-7 w-auto ${opacity}`} />
             <span className={`text-[11px] font-bold ${textTone}`}>{label}</span>
           </span>
         );

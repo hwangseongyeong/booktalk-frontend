@@ -60,6 +60,7 @@ export default function NicknamePage() {
         label="닉네임"
         hideLabel
         shape="pill"
+        border="thin"
         value={nickname}
         onChange={(e) => setNickname(e.target.value)}
         placeholder="닉네임 입력"

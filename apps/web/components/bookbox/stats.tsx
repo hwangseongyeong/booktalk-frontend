@@ -101,19 +101,15 @@ function SummaryCard({ stats }: { stats: ReadingStats }) {
 /* ---------- 연간: 월별 완독 그래프 ---------- */
 /**
  * 책 쌓기 그래프(11/26 회의).
- *  - 한 권 = 블록 하나, 노랑·흰색을 번갈아 쌓는다(전부 노랑이면 단조로움).
+ *  - 한 권 = 블록 하나, 모두 노랑으로 쌓는다(12/01 요청: 노랑·흰색 교대 → 전부 노랑).
  *  - 10권 미만: 권수만큼 그대로 쌓는다(일반 사용자는 대체로 월 10권 미만).
  *  - 10권 이상: 아래 3권 + 연한 노랑 가로선(생략 표시) + 위 3권만 그리고, 맨 위에 권수를 숫자로 쓴다.
  */
 const COMPRESS_FROM = 10;
 const COMPRESSED_EACH_SIDE = 3;
 
-function StackBlock({ index }: { index: number }) {
-  return (
-    <span
-      className={`h-[9px] w-4 shrink-0 rounded-[2px] border border-ink ${index % 2 === 0 ? "bg-point" : "bg-paper-pure"}`}
-    />
-  );
+function StackBlock() {
+  return <span className="h-[9px] w-4 shrink-0 rounded-[2px] border border-ink bg-point" />;
 }
 
 function MonthStack({ count }: { count: number }) {
@@ -122,7 +118,7 @@ function MonthStack({ count }: { count: number }) {
     return (
       <div className="flex flex-1 flex-col-reverse items-center gap-[3px]">
         {Array.from({ length: count }).map((_, i) => (
-          <StackBlock key={i} index={i} />
+          <StackBlock key={i} />
         ))}
       </div>
     );
@@ -130,12 +126,12 @@ function MonthStack({ count }: { count: number }) {
   return (
     <div className="flex flex-1 flex-col-reverse items-center gap-[3px]" aria-label={`${count}권`}>
       {Array.from({ length: COMPRESSED_EACH_SIDE }).map((_, i) => (
-        <StackBlock key={`b${i}`} index={i} />
+        <StackBlock key={`b${i}`} />
       ))}
       {/* 생략 표시: 연한 노랑 가로선 */}
       <span aria-hidden className="my-[2px] h-[3px] w-6 shrink-0 rounded-full bg-[#FBF6C2]" />
       {Array.from({ length: COMPRESSED_EACH_SIDE }).map((_, i) => (
-        <StackBlock key={`t${i}`} index={COMPRESSED_EACH_SIDE + i} />
+        <StackBlock key={`t${i}`} />
       ))}
       <span className="text-[10px] font-bold leading-none text-ink">{count}</span>
     </div>
@@ -265,7 +261,8 @@ function TopWords({ topWords }: { topWords: ReadingStats["topWords"] }) {
               </div>
               <div className="mt-2 ml-6 h-[7px] rounded-full bg-[#EEEEEE]">
                 <div
-                  className={`h-full rounded-full ${i === 0 ? "bg-ink-pure" : "bg-[#7A7A7A]"}`}
+                  // 12/01 요청: 1위도 검정 대신 회색으로 통일
+                  className="h-full rounded-full bg-[#7A7A7A]"
                   style={{ width: `${(count / max) * 100}%` }}
                 />
               </div>

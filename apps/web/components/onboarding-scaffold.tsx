@@ -33,6 +33,7 @@ export function OnboardingScaffold({
       footer={
         <>
           <PillButton
+            variant="point"
             href={primary.href}
             onClick={primary.onClick}
             disabled={primary.disabled}

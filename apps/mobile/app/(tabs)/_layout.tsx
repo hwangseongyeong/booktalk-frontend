@@ -6,12 +6,12 @@ import { authStorage } from "@booktalk/api-client";
 /**
  * 네이티브 하단 탭바. 웹 하단바(apps/web/components/bottom-nav.tsx)와 "모양·크기"를 맞춘다.
  * - 웹과 동일한 Figma 추출 PNG 아이콘(assets/nav/*.png)을 그대로 사용(Ionicons 대신)
- * - 웹 값과 동일: 아이콘 높이 36px, 라벨 11px/bold, 활성 불투명도 100·비활성 40,
+ * - 웹 값과 동일: 아이콘 높이 28px, 라벨 11px/bold, 활성 불투명도 100·비활성 40,
  *   바 높이 80px, 상단 경계선 gray-200, 흰 배경
  * 콘텐츠 화면은 WebView로 웹을 재사용하고, 탭 전환만 네이티브가 담당한다.
  */
 
-// 각 아이콘의 원본 비율(가로/세로)로 웹의 `h-9 w-auto`(세로 36px, 가로 자동)를 재현한다.
+// 각 아이콘의 원본 비율(가로/세로)로 웹의 `h-7 w-auto`(세로 28px, 가로 자동)를 재현한다.
 const ICONS = {
   home: { src: require("../../assets/nav/home.png"), ratio: 210 / 212 },
   shelf: { src: require("../../assets/nav/shelf.png"), ratio: 285 / 212 },
@@ -26,7 +26,7 @@ function TabIcon({ name, focused }: { name: keyof typeof ICONS; focused: boolean
     <Image
       source={src}
       resizeMode="contain"
-      style={{ height: 36, aspectRatio: ratio, opacity: focused ? 1 : 0.4 }}
+      style={{ height: 28, aspectRatio: ratio, opacity: focused ? 1 : 0.4 }}
     />
   );
 }
@@ -50,7 +50,7 @@ export default function TabsLayout() {
           backgroundColor: "#ffffff",
         },
         tabBarLabelStyle: { fontSize: 11, fontWeight: "700", marginTop: 4 },
-        tabBarIconStyle: { height: 36 },
+        tabBarIconStyle: { height: 28 },
       }}
     >
       <Tabs.Screen

@@ -76,7 +76,15 @@ function RecordWriteInner() {
       .getMyReadingRecords()
       .then((list) => {
         if (cancelled) return;
-        setBooks(list.filter((r) => r.status === "READING"));
+        // 같은 책이 여러 번 담긴 경우(재독 등)에도 선택지에는 한 번만 보이게 책 id로 중복 제거
+        const seen = new Set<number>();
+        setBooks(
+          list.filter((r) => {
+            if (r.status !== "READING" || seen.has(r.book.id)) return false;
+            seen.add(r.book.id);
+            return true;
+          }),
+        );
       })
       .catch(() => {
         /* 책 목록은 선택 사항이라 실패해도 작성은 가능 */

@@ -95,6 +95,8 @@ function drawShelf(
   const s = 2.9; // 화면 px → 이미지 px
   const gap = 2 * s;
   const endW = 12 * s;
+  // 북엔드와 책 사이 여백(화면 Bookend의 mx-1.5와 같은 비율)
+  const endGap = 6 * s;
   // 실사는 화면과 같이 두께를 같게, 길이는 더 길게(사진이 없는 책도 같은 크기)
   const photoMode = !!data.theme.photo;
   const heightOf = (b: ShelfEntry) => (photoMode ? photoSpineHeight(b.title) : spineHeight(b.title));
@@ -103,7 +105,7 @@ function drawShelf(
   );
   const widths = books.map(() => (photoMode ? PHOTO_SPINE_WIDTH : SPINE_WIDTH) * s);
   const total =
-    endW * 2 + gap * (books.length + 1) + widths.reduce((a, b) => a + b, 0) + leans.reduce((a, b) => a + b, 0);
+    endW * 2 + endGap * 2 + gap * (books.length + 1) + widths.reduce((a, b) => a + b, 0) + leans.reduce((a, b) => a + b, 0);
   let x = (W - total) / 2;
   const lw = 3;
   ctx.lineWidth = lw;
@@ -122,7 +124,7 @@ function drawShelf(
   };
 
   bookend(x);
-  x += endW + gap;
+  x += endW + endGap + gap;
   books.forEach((book, i) => {
     const h = heightOf(book) * s;
     const w = widths[i];
@@ -148,19 +150,20 @@ function drawShelf(
     ctx.font = `700 ${10 * s}px ${family}`;
     // 화면 책등처럼 공백은 빼고 글자만 세로로 쌓는다
     Array.from(spineTitle(book.title, h / s).replace(/\s/g, "")).forEach((ch, ci) => {
-      ctx.fillText(ch, w / 2, -h + 8 * s + ci * 11 * s);
+      ctx.fillText(ch, w / 2, -h + 8 * s + ci * 10 * s);
     });
     if (book.publisher) {
       ctx.globalAlpha = 0.8;
-      ctx.font = `700 ${7 * s}px ${family}`;
-      Array.from(book.publisher.slice(0, 2)).forEach((ch, ci, arr) => {
-        ctx.fillText(ch, w / 2, -8 * s - (arr.length - ci) * 7.5 * s);
-      });
+      // 출판사는 화면처럼 가로 한 줄(앞 3글자)
+      ctx.font = `700 ${6.5 * s}px ${family}`;
+      ctx.textBaseline = "bottom";
+      ctx.fillText(book.publisher.replace(/s/g, "").slice(0, 3), w / 2, -8 * s, w - 2 * s);
       ctx.globalAlpha = 1;
     }
     ctx.restore();
     x += w + leans[i] + gap;
   });
+  x += endGap;
   bookend(x);
 
   // 선반

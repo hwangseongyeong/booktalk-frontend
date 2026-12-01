@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient, authStorage } from "@booktalk/api-client";
 import { useRequireAuth } from "../../lib/useRequireAuth";
-import { ChevronRightIcon, ShareIcon } from "../../components/icons";
+import { ChevronRightIcon, PencilIcon, ShareIcon } from "../../components/icons";
 import { BottomNav } from "../../components/bottom-nav";
 import { NotifyAndAddBookActions } from "../../components/header-actions";
 import {
@@ -24,6 +24,7 @@ import {
 import { BookSummary, ReadingDataView } from "../../components/bookbox/stats";
 import { ShareSheet } from "../../components/bookbox/share-sheet";
 import type { TemplateKind } from "../../components/bookbox/share-image";
+import { HeadlineSheet, renderHeadline, useHeadlineChoice } from "../../components/bookbox/headline-sheet";
 
 type BoxTab = "디자인" | "통계";
 type Granularity = "연간" | "월간";
@@ -104,6 +105,8 @@ export default function BookBoxPage() {
   const [viewMode, setViewMode] = useState<ViewMode>("가로");
   const [colorTheme, setColorTheme] = useState<ColorTheme>("모노톤");
   const [shareFrom, setShareFrom] = useState<TemplateKind | null>(null);
+  const [headlineChoice, setHeadlineChoice] = useHeadlineChoice();
+  const [editingHeadline, setEditingHeadline] = useState(false);
 
   useEffect(() => {
     if (!ready) return;
@@ -161,6 +164,8 @@ export default function BookBoxPage() {
 
   const theme = THEMES[colorTheme];
   const periodLabel = granularity === "연간" ? `${year}년` : `${year}년 ${month}월`;
+  const headlineVars = { name: nickname || "나", period: periodLabel, count: books.length };
+  const headline = renderHeadline(headlineChoice, headlineVars);
 
   function shiftPeriod(delta: number) {
     if (granularity === "연간") {
@@ -233,7 +238,7 @@ export default function BookBoxPage() {
       <p className="mt-3 text-sm font-medium text-ink">나만의 책장을 디자인하고, 친구들과 공유해 보세요.</p>
 
       {/* 탭 */}
-      <div className="mt-4 grid grid-cols-2 border-y border-t-ink border-b-fill-strong">
+      <div className="mt-4 grid grid-cols-2 border-b border-fill-strong">
         {(["디자인", "통계"] as BoxTab[]).map((t) => (
           <button
             key={t}
@@ -272,13 +277,6 @@ export default function BookBoxPage() {
 
       {tab === "디자인" ? (
         <>
-          {/* 읽은 책 / 고른 단어 / 남긴 리뷰 — 리딩 데이터 탭과 같은 요약 카드 */}
-          {!loading && !loadError && (
-            <div className="mt-5">
-              <BookSummary books={books} />
-            </div>
-          )}
-
           {/* 쌓기/색감 토글 — 한 줄 (좁으면 가로 스크롤) */}
           <div className="mt-4 flex justify-between gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <Segmented
@@ -304,8 +302,30 @@ export default function BookBoxPage() {
             />
           </div>
 
+          {/* 책장 문구 + 문구 바꾸기 (12/01 요청) */}
+          {!loading && !loadError && (
+            <div className="mt-6 flex items-end justify-between gap-3">
+              <p className="whitespace-pre-line text-xl font-bold leading-snug text-ink">{headline}</p>
+              <button
+                type="button"
+                onClick={() => setEditingHeadline(true)}
+                className="flex shrink-0 items-center gap-1 pb-1 text-[11px] font-medium text-muted hover:text-ink"
+              >
+                <PencilIcon size={12} />
+                문구 바꾸기
+              </button>
+            </div>
+          )}
+
+          {/* 읽은 책 / 고른 단어 / 남긴 리뷰 — 리딩 데이터 탭과 같은 요약 카드 */}
+          {!loading && !loadError && (
+            <div className="mt-4">
+              <BookSummary books={books} />
+            </div>
+          )}
+
           {/* 책장 카드 */}
-          <div className="mt-6 flex min-h-[380px] flex-col justify-end rounded-card bg-shelfbg px-3 pb-6 pt-5">
+          <div className="mt-6 flex min-h-[380px] flex-col justify-end px-1 pb-2 pt-5">
             {renderShelf()}
           </div>
 
@@ -324,6 +344,18 @@ export default function BookBoxPage() {
           )}
           <ShareButton onClick={() => setShareFrom("genre")} disabled={books.length === 0}>리딩 데이터 공유하기</ShareButton>
         </>
+      )}
+
+      {editingHeadline && (
+        <HeadlineSheet
+          initial={headlineChoice}
+          vars={headlineVars}
+          onClose={() => setEditingHeadline(false)}
+          onApply={(c) => {
+            setHeadlineChoice(c);
+            setEditingHeadline(false);
+          }}
+        />
       )}
 
       {shareFrom && (
