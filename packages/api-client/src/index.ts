@@ -166,6 +166,20 @@ export type MeetingDetail = Meeting & {
   hostNickname: string;
   /** 비공개 초대 링크 토큰. 참여자(멤버)에게만 내려오고, 비참여자에게는 null */
   inviteToken: string | null;
+  /** 모임장 userId (멤버 목록의 '모임장' 표시용) */
+  hostId?: number;
+  /** 모임 소개. null이면 화면에서 모임 이름으로 대신 보여준다 */
+  description?: string | null;
+  /** 모임을 끝낸 시각(CLOSED일 때) */
+  closedAt?: string | null;
+  /** 함께 읽은 책(오래된 순). endedAt이 null이면 지금 읽는 책 */
+  books?: MeetingBookHistory[];
+};
+
+export type MeetingBookHistory = {
+  book: Book;
+  startedAt: string;
+  endedAt: string | null;
 };
 
 /** 메시지 이모지 리액션 집계. mine=true면 내가 누른 이모지. */
@@ -216,12 +230,15 @@ export type MeetingChatMessage = {
   nextBookTitle?: string | null;
 };
 
-export type MeetingChatMessageType = "TEXT" | "BOOK_CHANGE";
+/** TEXT 일반 / BOOK_CHANGE 다음 책 정함 / HOST_CHANGE 모임장 넘김 / MEETING_CLOSE 모임 끝냄 (뒤의 셋은 시스템 메시지) */
+export type MeetingChatMessageType = "TEXT" | "BOOK_CHANGE" | "HOST_CHANGE" | "MEETING_CLOSE";
 
 export type CreateMeetingPayload = {
   readingMode: ReadingMode;
   bookId: number;
   name: string;
+  /** 모임 소개(선택) */
+  description?: string;
   /** 생략 시 PUBLIC(공개) */
   visibility?: MeetingVisibility;
   /** 생략 시 서버 기본 정원 */
@@ -698,6 +715,14 @@ export const apiClient = {
   /** 모임 종료(생성자) */
   closeMeeting: (id: number) =>
     request<Meeting>(`/meetings/${id}/close`, { method: "POST" }),
+
+  /** 모임 이름·소개 수정(모임장). 보낸 값만 바뀐다 */
+  updateMeeting: (id: number, payload: { name?: string; description?: string }) =>
+    request<MeetingDetail>(`/meetings/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
+
+  /** 모임장 넘기기(모임장) */
+  transferMeetingHost: (id: number, userId: number) =>
+    request<MeetingDetail>(`/meetings/${id}/host`, { method: "POST", body: JSON.stringify({ userId }) }),
 
   // ---------- 모임 채팅 ----------
   /** 모임 메시지 목록. afterId가 있으면 그 이후 새 메시지만(폴링) */

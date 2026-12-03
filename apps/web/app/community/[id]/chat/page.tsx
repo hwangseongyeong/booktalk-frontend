@@ -9,6 +9,7 @@ import {
   meetingChatSocketUrl,
   resolveAssetUrl,
   type MeetingChatMessage,
+  type MeetingDetail,
   type MeetingChatReaction,
   type MeetingMember,
 } from "@booktalk/api-client";
@@ -16,10 +17,14 @@ import { useRequireAuth } from "../../../../lib/useRequireAuth";
 import { markMessagesSeen } from "../../../../lib/chatSeen";
 import { Avatar } from "../../../../components/ui";
 import { MeetingCover } from "../../../../components/community";
+import { InviteSheet, formatDot } from "../../../../components/bookmate-sheets";
 import { BubbleIcon, PaperPlaneIcon } from "../../../../components/icons";
 
 type ChatHeaderInfo = {
   name: string;
+  readingMode: string;
+  closed: boolean;
+  closedAt: string | null;
   bookTitle: string;
   /** 모임장만 '다음 책'을 정할 수 있다 */
   isHost: boolean;
@@ -211,6 +216,11 @@ function ImageAttachment({ url, alt, mine }: { url: string; alt: string; mine: b
   );
 }
 
+/** 시스템 메시지(다음 책·모임장 넘김·모임 끝냄)인지 */
+function isSystem(m: MeetingChatMessage | undefined): boolean {
+  return !!m && !!m.type && m.type !== "TEXT";
+}
+
 /** 가는 회색 선 사이에 글자를 둔 구분선 */
 function DividerLabel({ children, strong = false }: { children: React.ReactNode; strong?: boolean }) {
   return (
@@ -235,6 +245,26 @@ function BookChangeNotice({ m }: { m: MeetingChatMessage }) {
   );
 }
 
+function PersonPlusIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+      <circle cx="10" cy="8" r="3.5" />
+      <path d="M3.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
+      <path d="M19 9v5M16.5 11.5h5" />
+    </svg>
+  );
+}
+
+function PersonArrowIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="10" cy="8" r="3.5" />
+      <path d="M3.5 20c0-3.6 2.9-6 6.5-6 1.4 0 2.7.4 3.7 1" />
+      <path d="M16 17.5h5.5M19 15l2.5 2.5L19 20" />
+    </svg>
+  );
+}
+
 export default function MeetingChatPage() {
   const ready = useRequireAuth();
   const router = useRouter();
@@ -249,10 +279,13 @@ export default function MeetingChatPage() {
 
   const [header, setHeader] = useState<ChatHeaderInfo | null>(null);
   const [messages, setMessages] = useState<MeetingChatMessage[]>([]);
-  const lastBookChangeId = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) if (messages[i].type === "BOOK_CHANGE") return messages[i].id;
+  // 마지막 시스템 메시지(다음 책·모임장 넘김·모임 끝냄). 도착하면 헤더를 다시 불러온다
+  const lastSystemId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) if (isSystem(messages[i])) return messages[i].id;
     return null;
   }, [messages]);
+  const [detail, setDetail] = useState<MeetingDetail | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -349,9 +382,13 @@ export default function MeetingChatPage() {
     let cancelled = false;
     apiClient.getMeeting(meetingId).then(
       (m) => {
-        if (!cancelled)
-          setHeader({
+        if (cancelled) return;
+        setDetail(m);
+        setHeader({
             name: m.name,
+            readingMode: m.readingMode,
+            closed: m.status === "CLOSED",
+            closedAt: m.closedAt ?? null,
             bookTitle: m.book.title,
             isHost: m.isHost,
             coverImageUrl: m.book.coverImageUrl,
@@ -364,8 +401,7 @@ export default function MeetingChatPage() {
       () => {},
     );
     return () => { cancelled = true; };
-    // 다음 책이 정해지면(BOOK_CHANGE 메시지 도착) 헤더의 표지·책 제목을 다시 불러온다
-  }, [ready, meetingId, lastBookChangeId]);
+  }, [ready, meetingId, lastSystemId]);
 
   // 최초 로드
   useEffect(() => {
@@ -527,7 +563,7 @@ export default function MeetingChatPage() {
   return (
     <main className="mx-auto flex h-screen max-w-md flex-col bg-[#F5F5F5]">
       {/* 헤더 */}
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-gray-200/80 bg-white/90 px-3 pb-3 pt-[max(2rem,env(safe-area-inset-top))] backdrop-blur">
+      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-ink bg-[#F4F4F4] px-3 pb-3 pt-[max(2rem,env(safe-area-inset-top))]">
         <button
           onClick={() => router.back()}
           aria-label="뒤로"
@@ -543,25 +579,52 @@ export default function MeetingChatPage() {
             className="h-20 w-14 shrink-0"
           />
         )}
-        {/* 모임명 클릭 시 모임 소개 페이지로 이동 */}
-        <Link href={`/community/${meetingId}`} className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-bold text-gray-900">{header?.name ?? "대화방"}</h1>
-          {header && <p className="truncate text-sm font-bold text-gray-900">{header.bookTitle}</p>}
-          <p className="text-xs text-gray-400">
-            {header ? `${header.memberCount}명 참여중 · 정보 보기` : "참여자 대화방"}
+        {/* 모임명 클릭 시 모임 정보 페이지로 이동 */}
+        <Link href={`/community/${meetingId}`} className="min-w-0 flex-1 self-end">
+          <h1 className="truncate text-base font-bold text-gray-900">{header?.name ?? "대화방"}</h1>
+          {header && (
+            <p className="flex items-center gap-1.5 text-sm font-bold text-gray-900">
+              <span className="truncate">{header.bookTitle}</span>
+              {header.closed && (
+                <span className="shrink-0 rounded-full bg-gray-900 px-2 py-0.5 text-[10px] font-bold text-white">종료</span>
+              )}
+            </p>
+          )}
+          {header && <p className="text-[11px] text-gray-400">{header.readingMode === "SOLO" ? "따로 읽기" : "같이 읽기"}</p>}
+          <p className="text-[11px] text-gray-400">
+            {!header
+              ? "참여자 대화방"
+              : header.closed
+                ? `${header.memberCount}명이 함께 읽었어요 · ${formatDot(header.closedAt)} 종료`
+                : `${header.memberCount}명 참여중`}
           </p>
         </Link>
-        <button
-          onClick={() =>
-            header?.isHost
-              ? router.push(`/community/${meetingId}/next-book`)
-              : window.alert("다음 책은 모임장만 정할 수 있어요.")
-          }
-          className="shrink-0 rounded-full border border-gray-300 px-3 py-1.5 text-xs font-bold text-gray-900 transition-colors hover:bg-gray-50"
-        >
-          다음 책 →
-        </button>
+        <div className="flex shrink-0 flex-col items-end justify-between self-stretch">
+          <div className="flex items-center gap-3 text-gray-900">
+            {header && !header.closed && (
+              <button type="button" aria-label="친구 초대하기" onClick={() => setInviteOpen(true)}>
+                <PersonPlusIcon />
+              </button>
+            )}
+            <Link href={`/community/${meetingId}`} aria-label="책모임 정보">
+              <PersonArrowIcon />
+            </Link>
+          </div>
+          {header && !header.closed && (
+            <button
+              onClick={() =>
+                header.isHost
+                  ? router.push(`/community/${meetingId}/next-book`)
+                  : window.alert("다음 책은 모임장만 정할 수 있어요.")
+              }
+              className="rounded-full border border-ink bg-white px-3 py-1 text-xs font-bold text-gray-900 transition-colors hover:bg-gray-50"
+            >
+              다음 책 →
+            </button>
+          )}
+        </div>
       </header>
+      <InviteSheet open={inviteOpen} meeting={detail} onClose={() => setInviteOpen(false)} />
 
       {/* 참여자 */}
       {header && header.members.length > 0 && (
@@ -604,12 +667,12 @@ export default function MeetingChatPage() {
             const showDate = !prev || !sameDay(new Date(prev.createdAt), d);
             // 다음 책 구분선 앞뒤로는 말풍선 묶음을 끊는다
             const startOfGroup =
-              showDate || !prev || prev.senderId !== m.senderId || prev.type === "BOOK_CHANGE";
+              showDate || !prev || prev.senderId !== m.senderId || isSystem(prev);
             const endOfGroup =
               !next ||
               !sameDay(new Date(next.createdAt), d) ||
               next.senderId !== m.senderId ||
-              next.type === "BOOK_CHANGE";
+              isSystem(next);
 
             // 리액션 집계 칩(양쪽 메시지 공통). 내가 누른 이모지는 강조.
             const chips = m.reactions.length > 0 && (
@@ -644,6 +707,12 @@ export default function MeetingChatPage() {
 
                 {m.type === "BOOK_CHANGE" ? (
                   <BookChangeNotice m={m} />
+                ) : m.type === "HOST_CHANGE" ? (
+                  <p className="my-5 text-center text-xs text-gray-500">{m.content}</p>
+                ) : m.type === "MEETING_CLOSE" ? (
+                  <div className="my-5">
+                    <DividerLabel strong>{m.content}</DividerLabel>
+                  </div>
                 ) : m.mine ? (
                   <div className={startOfGroup ? "mt-3" : "mt-0.5"}>
                     {/* 내 말풍선: 화이트 + 검정 외곽선, 말 길이와 상관없이 가로 꽉 차게(12/01 요청). 시간은 아래 오른쪽 */}
@@ -746,8 +815,21 @@ export default function MeetingChatPage() {
         />
       )}
 
+      {/* 끝난 모임: 글을 올릴 수 없음 */}
+      {!error && header?.closed && (
+        <div className="sticky bottom-0 bg-white/95 px-4 py-3">
+          <div className="flex items-center gap-3 rounded-full bg-gray-100 py-2 pl-5 pr-2 text-sm text-gray-500">
+            <span aria-hidden>🔒</span>
+            <span className="flex-1">끝난 모임이에요. 글을 올릴 수 없어요</span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-300 text-white" aria-hidden>
+              <PaperPlaneIcon size={16} />
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* 입력 바 */}
-      {!error && (
+      {!error && !header?.closed && (
         <div className="sticky bottom-0 border-t border-gray-200/80 bg-white/95 backdrop-blur">
           {/* 이모지 패널 */}
           {showEmoji && (

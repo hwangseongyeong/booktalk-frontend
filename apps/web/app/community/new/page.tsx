@@ -15,7 +15,7 @@ export default function CreateMeetingPage() {
   const router = useRouter();
 
   const [name, setName] = useState("");
-  const [intro, setIntro] = useState(""); // 모임 소개 — 현재 백엔드 미지원(UI 전용)
+  const [intro, setIntro] = useState(""); // 모임 소개(선택)
   const [book, setBook] = useState<BookSearchResult | null>(null);
 
   // 책 선택(검색) 패널
@@ -75,6 +75,7 @@ export default function CreateMeetingPage() {
         readingMode: "TOGETHER",
         bookId,
         name: name.trim(),
+        description: intro.trim() || undefined,
         visibility: "PUBLIC",
       });
       router.push("/community");
@@ -116,7 +117,7 @@ export default function CreateMeetingPage() {
         <textarea
           value={intro}
           onChange={(e) => setIntro(e.target.value)}
-          placeholder="예: 소년이 온다 함께 읽기"
+          placeholder="예: 한 장씩 읽고 문장을 나눠요"
           rows={4}
           className="mt-3 w-full resize-none rounded-3xl border border-gray-300 bg-white px-5 py-4 text-base outline-none placeholder:text-gray-400 focus:border-gray-900"
         />

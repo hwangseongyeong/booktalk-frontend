@@ -2,8 +2,14 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { apiClient } from "@booktalk/api-client";
+import { apiClient, type Book } from "@booktalk/api-client";
 import { useRequireAuth } from "../../../lib/useRequireAuth";
+import { BottomSheet } from "../../../components/bookmate-sheets";
+import { MeetingCover } from "../../../components/community";
+
+// 기록 남기기 화면과 같은 임시 저장 키(작성 중 고른 책을 이어받는다)
+const DRAFT_KEY = "booktalk:recordDraft";
+const SHEET_VISIBLE_BOOKS = 2;
 
 type Facing = "environment" | "user";
 type Phase = "loading" | "live" | "error" | "captured" | "uploading";
@@ -20,7 +26,23 @@ function CameraCaptureInner() {
   const ready = useRequireAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const bookLabel = searchParams.get("book") ?? "책 선택";
+  // 어디에 남길지(책). 읽는 중인 책에서 고른다. null = 책 없이
+  const [books, setBooks] = useState<Book[]>([]);
+  const [bookId, setBookId] = useState<number | null>(() => {
+    const q = Number(searchParams.get("bookId"));
+    if (q) return q;
+    try {
+      const raw = typeof window !== "undefined" ? sessionStorage.getItem(DRAFT_KEY) : null;
+      const d = raw ? (JSON.parse(raw) as { bookId?: number | "" }) : null;
+      return typeof d?.bookId === "number" ? d.bookId : null;
+    } catch {
+      return null;
+    }
+  });
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetMore, setSheetMore] = useState(false);
+  const selectedBook = books.find((b) => b.id === bookId) ?? null;
+  const bookLabel = selectedBook?.title ?? "책 선택";
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -131,15 +153,46 @@ function CameraCaptureInner() {
     await startStream(facing);
   }
 
-  // 촬영본 업로드 → 기록 작성 화면으로 사진 URL 전달
+  // 읽는 중인 책 목록(같은 책은 한 번만)
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    apiClient
+      .getMyReadingRecords()
+      .then((list) => {
+        if (cancelled) return;
+        const seen = new Set<number>();
+        setBooks(
+          list
+            .filter((r) => r.status === "READING" && !seen.has(r.book.id) && !!seen.add(r.book.id))
+            .map((r) => r.book),
+        );
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [ready]);
+
+  // [사용하기] → 읽는 책이 있으면 '어디에 남길까요?'를 먼저 묻는다
+  function onUse() {
+    if (books.length > 0) {
+      setSheetMore(false);
+      setSheetOpen(true);
+    } else {
+      usePhoto();
+    }
+  }
+
+  // 촬영본 업로드 → 기록 작성 화면으로 사진 URL·책 전달
   async function usePhoto() {
     if (!shot) return;
+    setSheetOpen(false);
     setPhase("uploading");
     try {
       const file = new File([shot.blob], `capture-${Date.now()}.jpg`, { type: "image/jpeg" });
       const { url } = await apiClient.uploadImage(file);
       URL.revokeObjectURL(shot.url);
-      router.push(`/community/record?image=${encodeURIComponent(url)}`);
+      const bookQuery = bookId != null ? `&bookId=${bookId}` : "";
+      router.push(`/community/record?image=${encodeURIComponent(url)}${bookQuery}`);
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : "업로드에 실패했어요.");
       setPhase("captured");
@@ -162,8 +215,11 @@ function CameraCaptureInner() {
         <button onClick={() => router.back()} aria-label="닫기" className="text-2xl">
           ✕
         </button>
-        <button className="flex items-center gap-1 rounded-full bg-white/10 px-4 py-1.5 text-sm font-bold">
-          {bookLabel} <span aria-hidden className="text-xs">▾</span>
+        <button
+          onClick={() => books.length > 0 && (setSheetMore(false), setSheetOpen(true))}
+          className="flex max-w-[60%] items-center gap-1 rounded-full border border-white/40 px-4 py-1.5 text-sm font-bold"
+        >
+          <span className="truncate">{bookLabel}</span> <span aria-hidden className="text-xs">▾</span>
         </button>
         <button
           onClick={toggleTorch}
@@ -236,7 +292,7 @@ function CameraCaptureInner() {
               다시 찍기
             </button>
             <button
-              onClick={usePhoto}
+              onClick={() => (phase === "captured" ? onUse() : undefined)}
               disabled={phase === "uploading"}
               className="flex-1 rounded-full bg-[#F7EF82] py-3.5 text-[15px] font-bold text-black disabled:opacity-40"
             >
@@ -265,7 +321,14 @@ function CameraCaptureInner() {
             </div>
             <div className="mt-5 flex items-center justify-center gap-6 text-sm">
               <span className="rounded-full bg-white px-5 py-1.5 font-bold text-black">사진</span>
-              <button onClick={() => window.alert("준비 중이에요.")} className="text-white/60">
+              {/* 글만 남기기 → 기록 남기기 화면 */}
+              <button
+                onClick={() => {
+                  stopStream();
+                  router.push(`/community/record${bookId != null ? `?bookId=${bookId}` : ""}`);
+                }}
+                className="text-white/60"
+              >
                 글
               </button>
             </div>
@@ -274,6 +337,51 @@ function CameraCaptureInner() {
       </div>
 
       <canvas ref={canvasRef} className="hidden" />
+
+      {/* 어디에 남길까요? (북메이트.svg 북톡_게시물 올리기) */}
+      <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)}>
+        <div className="text-gray-900">
+          <h2 className="text-xl font-bold">어디에 남길까요?</h2>
+          <ul className="mt-5 flex flex-col gap-3">
+            {(sheetMore ? books : books.slice(0, SHEET_VISIBLE_BOOKS)).map((b) => {
+              const checked = b.id === bookId;
+              return (
+                <li key={b.id}>
+                  <button
+                    type="button"
+                    onClick={() => setBookId(checked ? null : b.id)}
+                    className="flex w-full items-center gap-4 rounded-2xl border border-ink p-4 text-left"
+                  >
+                    <MeetingCover title={b.title} coverImageUrl={b.coverImageUrl} className="h-16 w-11 shrink-0" />
+                    <span className="min-w-0 flex-1 self-start truncate text-base font-bold">{b.title}</span>
+                    <span
+                      aria-hidden
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border border-ink text-[11px] font-bold ${
+                        checked ? "bg-point" : "bg-white"
+                      }`}
+                    >
+                      {checked ? "V" : ""}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {!sheetMore && books.length > SHEET_VISIBLE_BOOKS && (
+            <button type="button" onClick={() => setSheetMore(true)} className="mt-3 text-sm text-gray-400">
+              더보기 &gt;
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => (phase === "captured" ? usePhoto() : setSheetOpen(false))}
+            className="mt-5 w-full rounded-full border border-ink bg-point py-3.5 text-[15px] font-bold text-ink"
+          >
+            {phase === "captured" ? "다음" : "확인"}
+          </button>
+          {bookId == null && <p className="mt-2 text-center text-xs text-gray-400">책을 고르지 않으면 책 없이 남겨요</p>}
+        </div>
+      </BottomSheet>
     </main>
   );
 }

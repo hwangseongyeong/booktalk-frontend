@@ -15,8 +15,17 @@ import { PlusIcon } from "../../components/icons";
 import { NotifyAndAddBookActions } from "../../components/header-actions";
 import { getLastSeenMessageId } from "../../lib/chatSeen";
 import { ReadingModeBadge, MeetingCover } from "../../components/community";
+import { BottomSheet } from "../../components/bookmate-sheets";
 
 type BookmateTab = "함께 북톡" | "혼자 북톡";
+
+/** 책 필터 검색: 제목·저자에 검색어가 들어 있는지(공백 무시, 대소문자 무시) */
+function matchesQuery(b: { title: string; author: string | null }, q: string): boolean {
+  const norm = (v: string) => v.replace(/\s+/g, "").toLowerCase();
+  const key = norm(q);
+  if (!key) return true;
+  return norm(b.title).includes(key) || norm(b.author ?? "").includes(key);
+}
 
 /** 혼자 북톡 작성일 표기(예: 2026.10.24) */
 function formatNoteDate(iso: string): string {
@@ -186,6 +195,11 @@ function CommunityPageInner() {
   const [notes, setNotes] = useState<BookNote[]>([]);
   const [notesLoading, setNotesLoading] = useState(true);
   const [notesError, setNotesError] = useState<string | null>(null);
+  // 혼자 북톡 책 필터(null = 전체 책)
+  const [bookFilter, setBookFilter] = useState<number | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterDraft, setFilterDraft] = useState<number | null>(null);
+  const [filterQuery, setFilterQuery] = useState("");
 
   // 함께 북톡 = 참여 중인 모임 목록
   useEffect(() => {
@@ -255,6 +269,18 @@ function CommunityPageInner() {
       window.alert("삭제에 실패했어요. 다시 시도해주세요.");
     }
   }
+
+  // 혼자 북톡에 등장하는 책(중복 제거, 최근 기록 순)
+  const noteBooks = notes.reduce<{ id: number; title: string; author: string | null; coverImageUrl: string | null }[]>(
+    (acc, n) => {
+      if (n.book && !acc.some((b) => b.id === n.book!.id)) {
+        acc.push({ id: n.book.id, title: n.book.title, author: n.book.author, coverImageUrl: n.book.coverImageUrl });
+      }
+      return acc;
+    },
+    [],
+  );
+  const filteredNotes = bookFilter == null ? notes : notes.filter((n) => n.book?.id === bookFilter);
 
   if (!ready) return null;
 
@@ -328,8 +354,29 @@ function CommunityPageInner() {
             ) : notesError ? (
               <p className="py-16 text-center text-sm text-red-600">{notesError}</p>
             ) : notes.length > 0 ? (
-              <div className="mt-5 flex flex-col gap-3">
-                {notes.map((n) => (
+              <>
+              {/* 책 필터 칩 → '어떤 책의 기록을 볼까요?' 시트 (북메이트.svg 혼자기록) */}
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterDraft(bookFilter);
+                    setFilterQuery("");
+                    setFilterOpen(true);
+                  }}
+                  className="flex max-w-full items-center gap-1 rounded-full border border-ink px-3.5 py-1.5 text-xs font-bold text-ink"
+                >
+                  <span className="truncate">
+                    {bookFilter == null ? "전체 책" : noteBooks.find((b) => b.id === bookFilter)?.title ?? "전체 책"}
+                  </span>
+                  <span aria-hidden className="text-[10px]">▾</span>
+                </button>
+              </div>
+              <div className="mt-3 flex flex-col gap-3">
+                {filteredNotes.length === 0 && (
+                  <p className="py-10 text-center text-sm text-gray-400">이 책으로 남긴 기록이 없어요</p>
+                )}
+                {filteredNotes.map((n) => (
                   <BookNoteCard
                     key={n.id}
                     note={n}
@@ -338,6 +385,7 @@ function CommunityPageInner() {
                   />
                 ))}
               </div>
+              </>
             ) : (
               <div className="flex flex-1 items-center justify-center py-10">
                 <EmptyState
@@ -356,6 +404,57 @@ function CommunityPageInner() {
       ) : (
         <FloatingAction label="기록하기" href="/community/record" />
       )}
+
+      <BottomSheet open={filterOpen} onClose={() => setFilterOpen(false)}>
+        <h2 className="text-xl font-bold text-gray-900">어떤 책의 기록을 볼까요?</h2>
+        <input
+          value={filterQuery}
+          onChange={(e) => setFilterQuery(e.target.value)}
+          placeholder="제목, 저자로 찾기"
+          className="mt-4 w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
+        />
+        <ul className="mt-3 flex max-h-72 flex-col overflow-y-auto">
+          {[{ id: null as number | null, title: "전체 책", author: null as string | null, coverImageUrl: null as string | null }, ...noteBooks]
+            .filter((b) => b.id == null || matchesQuery(b, filterQuery))
+            .map((b) => {
+              const checked = filterDraft === b.id;
+              return (
+                <li key={b.id ?? "all"} className="border-b border-gray-100 last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => setFilterDraft(b.id)}
+                    className="flex w-full items-center gap-3 py-3 text-left"
+                  >
+                    {b.id == null ? (
+                      <span className="h-10 w-7 shrink-0 rounded-sm border border-gray-300 bg-gray-50" />
+                    ) : (
+                      <MeetingCover title={b.title} coverImageUrl={b.coverImageUrl} className="h-10 w-7 shrink-0" />
+                    )}
+                    <span className="min-w-0 flex-1 truncate text-sm text-gray-900">{b.title}</span>
+                    <span
+                      aria-hidden
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border border-ink text-[11px] font-bold ${
+                        checked ? "bg-point" : "bg-white"
+                      }`}
+                    >
+                      {checked ? "V" : ""}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+        </ul>
+        <button
+          type="button"
+          onClick={() => {
+            setBookFilter(filterDraft);
+            setFilterOpen(false);
+          }}
+          className="mt-5 w-full rounded-full border border-ink bg-point py-3.5 text-[15px] font-bold text-ink"
+        >
+          다음
+        </button>
+      </BottomSheet>
 
       <BottomNav />
     </main>

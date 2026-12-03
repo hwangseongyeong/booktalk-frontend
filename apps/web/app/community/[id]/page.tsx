@@ -1,37 +1,27 @@
 "use client";
 
+/**
+ * 책모임 정보 (북메이트.svg「함께 북톡 - 친구초대」 시안)
+ * 요약(표지·모임 이름·책·읽는 방식·인원) / 모임 소개 / 멤버(모임장 표시·초대하기) / 함께 읽은 책
+ * 모임장: 이름·소개 수정, 모임장 넘기기, 모임 끝내기 · 멤버: 책모임 나가기
+ */
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiClient, type MeetingDetail, type MeetingMember } from "@booktalk/api-client";
 import { useRequireAuth } from "../../../lib/useRequireAuth";
 import { MeetingCover } from "../../../components/community";
+import { Avatar } from "../../../components/ui";
 import { PencilIcon } from "../../../components/icons";
-import { shareMeetingToKakao } from "../../../lib/kakao";
+import {
+  BottomSheet,
+  ConfirmDialog,
+  InviteSheet,
+  YellowCheckIcon,
+  formatDot,
+} from "../../../components/bookmate-sheets";
 
-/** 멤버 아바타 + 닉네임 (세로) */
-function MemberAvatar({ member }: { member: MeetingMember }) {
-  const initial = member.nickname.trim().charAt(0) || "?";
-  return (
-    <div className="flex w-14 shrink-0 flex-col items-center gap-1.5">
-      {member.profileImageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={member.profileImageUrl}
-          alt={member.nickname}
-          className="h-12 w-12 rounded-full object-cover"
-        />
-      ) : (
-        <div
-          className="flex h-12 w-12 items-center justify-center rounded-full text-base font-bold text-white"
-          style={{ backgroundColor: member.profileColor ?? "#8B5E3C" }}
-        >
-          {initial}
-        </div>
-      )}
-      <span className="w-full truncate text-center text-xs text-gray-600">{member.nickname}</span>
-    </div>
-  );
-}
+const VISIBLE_MEMBERS = 3;
+const GRAY_BAND = <div className="h-2 bg-[#F4F4F4]" />;
 
 /** 사람+ (초대하기) 아이콘 */
 function PersonAddIcon() {
@@ -41,6 +31,23 @@ function PersonAddIcon() {
       <path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
       <path d="M18.5 9v6M15.5 12h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
+  );
+}
+
+function HostBadge() {
+  return (
+    <span className="rounded-full border border-ink bg-point px-2.5 py-0.5 text-[11px] font-bold text-ink">모임장</span>
+  );
+}
+
+function MemberRow({ member, isHost, extra }: { member: MeetingMember; isHost: boolean; extra?: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3">
+      <Avatar nickname={member.nickname} src={member.profileImageUrl} color={member.profileColor ?? undefined} size={40} border="thin" />
+      <span className="truncate text-[15px] font-medium text-gray-700">{member.nickname}</span>
+      {isHost && <HostBadge />}
+      {extra}
+    </div>
   );
 }
 
@@ -56,6 +63,18 @@ export default function MeetingDetailPage() {
   const [action, setAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [showAllMembers, setShowAllMembers] = useState(false);
+  const [showAllBooks, setShowAllBooks] = useState(false);
+
+  // 시트/팝업
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editIntro, setEditIntro] = useState("");
+  const [hostPickOpen, setHostPickOpen] = useState(false);
+  const [pickedHostId, setPickedHostId] = useState<number | null>(null);
+  const [hostConfirmOpen, setHostConfirmOpen] = useState(false);
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (!ready) return;
@@ -79,71 +98,86 @@ export default function MeetingDetailPage() {
 
   if (!ready) return null;
 
-  // 액션 실행 후 상세를 다시 불러온다. backOnDone=true면 목록으로 돌아간다.
-  async function run(
-    key: string,
-    fn: () => Promise<unknown>,
-    { confirmMessage, backOnDone = false }: { confirmMessage?: string; backOnDone?: boolean } = {},
-  ) {
-    if (action) return;
-    if (confirmMessage && !window.confirm(confirmMessage)) return;
+  /** 액션 실행 후 상세를 다시 불러온다. 성공하면 true. */
+  async function run(key: string, fn: () => Promise<unknown>, { backOnDone = false } = {}): Promise<boolean> {
+    if (action) return false;
     setAction(key);
     setActionError(null);
     try {
       await fn();
       if (backOnDone) {
         router.push("/community");
-        return;
+        return true;
       }
-      const refreshed = await apiClient.getMeeting(meetingId);
-      setMeeting(refreshed);
+      setMeeting(await apiClient.getMeeting(meetingId));
+      return true;
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "처리에 실패했어요.");
-    } finally {
-      setAction(null);
-    }
-  }
-
-  // 카카오톡으로 비공개 초대 링크를 공유한다(토큰 링크로만 참여 가능).
-  async function handleInvite() {
-    if (!meeting || action) return;
-    if (!meeting.inviteToken) {
-      setActionError("초대 링크를 불러오지 못했어요.");
-      return;
-    }
-    setAction("invite");
-    setActionError(null);
-    try {
-      await shareMeetingToKakao({
-        url: `${window.location.origin}/community/invite/${meeting.inviteToken}`,
-        meetingName: meeting.name,
-        bookTitle: meeting.book.title,
-        coverImageUrl: meeting.book.coverImageUrl,
-      });
-    } catch (e) {
-      setActionError(e instanceof Error ? e.message : "초대 공유에 실패했어요.");
+      return false;
     } finally {
       setAction(null);
     }
   }
 
   const isMember = !!meeting && (meeting.isHost || meeting.joined);
+  const closed = meeting?.status === "CLOSED";
   const members = meeting?.members ?? [];
-  const visibleMembers = showAllMembers ? members : members.slice(0, 4);
+  const hostId = meeting?.hostId;
+  // 모임장을 맨 위로
+  const sortedMembers = [...members].sort((a, b) => Number(b.userId === hostId) - Number(a.userId === hostId));
+  const visibleMembers = showAllMembers ? sortedMembers : sortedMembers.slice(0, VISIBLE_MEMBERS);
+  const books = meeting?.books?.length ? meeting.books.map((b) => b.book) : meeting ? [meeting.book] : [];
+  const pickedHost = members.find((m) => m.userId === pickedHostId) ?? null;
+
+  function openEdit() {
+    if (!meeting) return;
+    setEditName(meeting.name);
+    setEditIntro(meeting.description ?? "");
+    setEditOpen(true);
+  }
 
   return (
     <main className="mx-auto min-h-screen max-w-md bg-white pb-28">
-      {/* 헤더 */}
-      <header className="relative flex items-center justify-center px-5 pt-8 pb-4">
-        <button
-          onClick={() => router.back()}
-          aria-label="뒤로"
-          className="absolute left-5 text-2xl text-gray-900"
-        >
-          ←
-        </button>
-        <h1 className="text-base font-bold text-gray-900">책모임 정보</h1>
-      </header>
+      {/* 요약(회색 배경) */}
+      <div className="border-b border-ink bg-[#F4F4F4] px-5 pb-5 pt-[max(2rem,env(safe-area-inset-top))]">
+        <header className="relative flex items-center justify-center pb-4">
+          <button onClick={() => router.back()} aria-label="뒤로" className="absolute left-0 text-2xl text-gray-900">
+            ←
+          </button>
+          <h1 className="text-base font-bold text-gray-900">책모임 정보</h1>
+        </header>
+
+        {meeting && (
+          <section className="flex items-start gap-4">
+            <MeetingCover
+              title={meeting.book.title}
+              coverImageUrl={meeting.book.coverImageUrl ?? meeting.book.spineImageUrl}
+              primaryColor={meeting.book.primaryColor}
+              className="h-20 w-14 shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-bold leading-snug text-gray-900">{meeting.name}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-base font-bold text-gray-900">
+                <span className="truncate">{meeting.book.title}</span>
+                {closed && (
+                  <span className="shrink-0 rounded-full bg-gray-900 px-2 py-0.5 text-[10px] font-bold text-white">종료</span>
+                )}
+              </p>
+              <p className="mt-1 text-xs text-gray-500">{meeting.readingMode === "SOLO" ? "따로 읽기" : "같이 읽기"}</p>
+              <p className="text-xs text-gray-500">
+                {closed
+                  ? `${meeting.currentMemberCount}명이 함께 읽었어요 · ${formatDot(meeting.closedAt)} 종료`
+                  : `${meeting.currentMemberCount}명 참여중`}
+              </p>
+            </div>
+            {meeting.isHost && !closed && (
+              <button onClick={openEdit} aria-label="모임 이름·소개 수정" className="shrink-0 rounded-md bg-white p-1.5 text-gray-700">
+                <PencilIcon size={16} />
+              </button>
+            )}
+          </section>
+        )}
+      </div>
 
       {loading ? (
         <p className="py-16 text-center text-sm text-gray-400">불러오는 중...</p>
@@ -151,129 +185,231 @@ export default function MeetingDetailPage() {
         <p className="py-16 text-center text-sm text-red-600">{error}</p>
       ) : meeting ? (
         <>
-          {actionError && (
-            <p className="px-5 pb-2 text-center text-sm text-red-600">{actionError}</p>
-          )}
+          {actionError && <p className="px-5 pt-3 text-center text-sm text-red-600">{actionError}</p>}
 
-          {/* 책/모임 요약 */}
-          <section className="flex items-center gap-4 px-5 pb-5">
-            <MeetingCover
-              title={meeting.book.title}
-              coverImageUrl={meeting.book.coverImageUrl ?? meeting.book.spineImageUrl}
-              primaryColor={meeting.book.primaryColor}
-              className="h-20 w-14"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-base font-bold text-gray-900">{meeting.name}</p>
-              <p className="mt-0.5 truncate text-sm text-gray-700">{meeting.book.title}</p>
-              <p className="mt-1 text-xs text-gray-400">{meeting.currentMemberCount}명 참여중</p>
-            </div>
-          </section>
-
-          <div className="h-px bg-gray-100" />
-
-          {/* 모임 소개 (편집은 백엔드 미지원으로 안내만) */}
-          <section className="px-5 py-5">
+          {/* 모임 소개 */}
+          <section className="px-5 py-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-gray-900">모임 소개</h2>
-              {meeting.isHost && (
-                <button
-                  aria-label="모임 소개 편집"
-                  onClick={() => window.alert("준비 중이에요.")}
-                  className="text-gray-400"
-                >
-                  <PencilIcon size={18} />
+              <h2 className="text-lg font-bold text-gray-900">모임 소개</h2>
+              {meeting.isHost && !closed && (
+                <button aria-label="모임 소개 수정" onClick={openEdit} className="text-gray-500">
+                  <PencilIcon size={16} />
                 </button>
               )}
             </div>
-            <p className="mt-2 text-sm text-gray-600">{meeting.name}</p>
+            <p className="mt-3 whitespace-pre-line text-[15px] text-gray-700">{meeting.description || meeting.name}</p>
           </section>
 
-          <div className="h-px bg-gray-100" />
+          {GRAY_BAND}
 
           {/* 멤버 */}
-          <section className="px-5 py-5">
+          <section className="px-5 py-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-gray-900">
-                멤버 <span className="text-gray-400">{members.length}</span>
-              </h2>
-              {isMember && meeting.status !== "CLOSED" && (
-                <button
-                  onClick={handleInvite}
-                  disabled={action !== null}
-                  className="flex items-center gap-1.5 text-sm font-bold text-gray-900 disabled:opacity-40"
-                >
+              <h2 className="text-lg font-bold text-gray-900">멤버 {members.length}</h2>
+              {isMember && !closed && (
+                <button onClick={() => setInviteOpen(true)} className="flex items-center gap-1.5 text-sm font-medium text-gray-900">
                   <PersonAddIcon />
-                  {action === "invite" ? "여는 중" : "초대하기"}
+                  초대하기
                 </button>
               )}
             </div>
-            <div className="mt-4 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-col gap-3">
               {visibleMembers.map((m) => (
-                <MemberAvatar key={m.userId} member={m} />
+                <MemberRow key={m.userId} member={m} isHost={m.userId === hostId} />
               ))}
             </div>
-            {members.length > 4 && (
-              <button
-                onClick={() => setShowAllMembers((v) => !v)}
-                className="mt-4 text-sm text-gray-400"
-              >
-                {showAllMembers ? "접기" : `멤버 ${members.length - 4}명 더 보기 >`}
+            {members.length > VISIBLE_MEMBERS && (
+              <button onClick={() => setShowAllMembers((v) => !v)} className="mt-4 text-sm text-gray-400">
+                {showAllMembers ? "접기" : `멤버 ${members.length - VISIBLE_MEMBERS}명 더 보기 >`}
               </button>
             )}
           </section>
 
-          <div className="h-px bg-gray-100" />
+          {GRAY_BAND}
 
-          {/* 함께 읽은 책 (백엔드는 모임당 1권 → 해당 책 노출) */}
-          <section className="px-5 py-5">
-            <h2 className="text-base font-bold text-gray-900">함께 읽은 책</h2>
-            <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
-              <div className="flex w-20 shrink-0 flex-col gap-1.5">
-                <MeetingCover
-                  title={meeting.book.title}
-                  coverImageUrl={meeting.book.coverImageUrl ?? meeting.book.spineImageUrl}
-                  primaryColor={meeting.book.primaryColor}
-                  className="h-28 w-20"
-                />
-                <span className="truncate text-center text-xs text-gray-600">{meeting.book.title}</span>
-              </div>
+          {/* 함께 읽은 책 */}
+          <section className="px-5 py-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-gray-900">함께 읽은 책</h2>
+              {books.length > 3 && (
+                <button onClick={() => setShowAllBooks((v) => !v)} className="text-sm text-gray-400">
+                  {showAllBooks ? "접기" : "전체보기>"}
+                </button>
+              )}
+            </div>
+            <div className={`mt-4 ${showAllBooks ? "grid grid-cols-3 gap-3" : "flex gap-3 overflow-x-auto pb-1"}`}>
+              {books.map((b, i) => (
+                <div key={`${b.id}-${i}`} className={`flex flex-col gap-1.5 ${showAllBooks ? "" : "w-24 shrink-0"}`}>
+                  <MeetingCover
+                    title={b.title}
+                    coverImageUrl={b.coverImageUrl ?? b.spineImageUrl}
+                    primaryColor={b.primaryColor}
+                    className="aspect-[2/3] w-full rounded-md border border-ink"
+                  />
+                  <span className="truncate text-xs text-gray-700">{b.title}</span>
+                </div>
+              ))}
             </div>
           </section>
 
-          {/* 하단 고정 액션 */}
-          <div className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 bg-white px-5 pb-6 pt-3">
-            {meeting.status === "CLOSED" ? (
-              <p className="py-2 text-center text-sm text-gray-400">종료된 모임이에요.</p>
-            ) : isMember ? (
-              <button
-                onClick={() =>
-                  run("leave", () => apiClient.leaveMeeting(meeting.id), {
-                    confirmMessage: meeting.isHost
-                      ? "모임에서 나갈까요? 모임장이 나가면 모임이 종료돼요."
-                      : "모임에서 나갈까요?",
-                    backOnDone: true,
-                  })
-                }
-                disabled={action !== null}
-                className="w-full rounded-full border border-gray-300 py-3.5 text-[15px] font-bold text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-40"
-              >
-                {action === "leave" ? "처리 중..." : "책모임 나가기"}
-              </button>
-            ) : meeting.visibility === "PRIVATE" ? (
-              <p className="py-2 text-center text-sm text-gray-400">초대 링크로만 참여할 수 있어요.</p>
-            ) : meeting.currentMemberCount < meeting.capacity ? (
-              <button
-                onClick={() => run("join", () => apiClient.joinMeeting(meeting.id))}
-                disabled={action !== null}
-                className="w-full rounded-full bg-[#F7EF82] py-3.5 text-[15px] font-bold text-gray-900 transition-[filter] hover:brightness-95 disabled:opacity-40"
-              >
-                {action === "join" ? "참여 중..." : "모임 참여하기"}
-              </button>
-            ) : (
-              <p className="py-2 text-center text-sm text-gray-400">정원이 가득 찼어요.</p>
-            )}
-          </div>
+          {/* 하단 링크 / 참여 버튼 */}
+          {isMember ? (
+            !closed && (
+              <div className="flex items-center justify-center gap-3 py-6 text-sm text-gray-500">
+                {meeting.isHost ? (
+                  <>
+                    <button
+                      onClick={() => {
+                        if (members.length < 2) {
+                          window.alert("모임장을 넘길 다른 멤버가 없어요.");
+                          return;
+                        }
+                        setPickedHostId(null);
+                        setHostPickOpen(true);
+                      }}
+                    >
+                      모임장 넘기기
+                    </button>
+                    <span aria-hidden>|</span>
+                    <button onClick={() => setCloseConfirmOpen(true)}>모임 끝내기</button>
+                  </>
+                ) : (
+                  <button onClick={() => setLeaveConfirmOpen(true)}>책모임 나가기</button>
+                )}
+              </div>
+            )
+          ) : (
+            <div className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 bg-white px-5 pb-6 pt-3">
+              {closed ? (
+                <p className="py-2 text-center text-sm text-gray-400">끝난 모임이에요.</p>
+              ) : meeting.visibility === "PRIVATE" ? (
+                <p className="py-2 text-center text-sm text-gray-400">초대 링크로만 참여할 수 있어요.</p>
+              ) : meeting.currentMemberCount < meeting.capacity ? (
+                <button
+                  onClick={() => run("join", () => apiClient.joinMeeting(meeting.id))}
+                  disabled={action !== null}
+                  className="w-full rounded-full border border-ink bg-point py-3.5 text-[15px] font-bold text-ink disabled:opacity-40"
+                >
+                  {action === "join" ? "참여 중..." : "모임 참여하기"}
+                </button>
+              ) : (
+                <p className="py-2 text-center text-sm text-gray-400">정원이 가득 찼어요.</p>
+              )}
+            </div>
+          )}
+
+          {/* 친구 초대하기 */}
+          <InviteSheet open={inviteOpen} meeting={meeting} onClose={() => setInviteOpen(false)} />
+
+          {/* 모임 이름·소개 수정 */}
+          <BottomSheet open={editOpen} onClose={() => setEditOpen(false)}>
+            <h2 className="text-xl font-bold text-gray-900">모임 정보 수정</h2>
+            <label className="mt-5 block text-sm font-bold text-gray-900">책 모임 이름</label>
+            <input
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              maxLength={255}
+              className="mt-2 w-full rounded-full border border-gray-300 px-5 py-3 text-[15px] outline-none focus:border-gray-900"
+            />
+            <label className="mt-4 block text-sm font-bold text-gray-900">모임 소개</label>
+            <textarea
+              value={editIntro}
+              onChange={(e) => setEditIntro(e.target.value)}
+              maxLength={500}
+              rows={4}
+              placeholder="예: 한 장씩 읽고 문장을 나눠요"
+              className="mt-2 w-full resize-none rounded-3xl border border-gray-300 px-5 py-3 text-[15px] outline-none focus:border-gray-900"
+            />
+            <button
+              disabled={!editName.trim() || action !== null}
+              onClick={async () => {
+                const ok = await run("edit", () =>
+                  apiClient.updateMeeting(meeting.id, { name: editName.trim(), description: editIntro.trim() }),
+                );
+                if (ok) setEditOpen(false);
+              }}
+              className="mt-5 w-full rounded-full border border-ink bg-point py-3.5 text-[15px] font-bold text-ink disabled:opacity-40"
+            >
+              {action === "edit" ? "저장 중..." : "저장"}
+            </button>
+          </BottomSheet>
+
+          {/* 새 모임장 고르기 */}
+          <BottomSheet open={hostPickOpen} onClose={() => setHostPickOpen(false)}>
+            <h2 className="text-xl font-bold text-gray-900">새 모임장을 골라주세요</h2>
+            <p className="mt-2 text-xs text-gray-500">모임장은 모임 소개 수정, 다음 책 정하기, 모임 끝내기를 할 수 있어요</p>
+            <div className="mt-5 flex flex-col gap-4">
+              {sortedMembers.map((m) => {
+                const isCurrent = m.userId === hostId;
+                const checked = pickedHostId === m.userId;
+                return (
+                  <label key={m.userId} className={`flex items-center gap-3 ${isCurrent ? "opacity-60" : "cursor-pointer"}`}>
+                    <input
+                      type="radio"
+                      name="new-host"
+                      disabled={isCurrent}
+                      checked={checked}
+                      onChange={() => setPickedHostId(m.userId)}
+                      className="h-4 w-4 accent-black"
+                    />
+                    <MemberRow
+                      member={m}
+                      isHost={false}
+                      extra={isCurrent ? <span className="ml-3 text-xs text-gray-400">지금 모임장</span> : undefined}
+                    />
+                  </label>
+                );
+              })}
+            </div>
+            <button
+              disabled={!pickedHost}
+              onClick={() => {
+                setHostPickOpen(false);
+                setHostConfirmOpen(true);
+              }}
+              className="mt-6 w-full rounded-full border border-ink bg-point py-3.5 text-[15px] font-bold text-ink disabled:opacity-40"
+            >
+              다음
+            </button>
+          </BottomSheet>
+
+          <ConfirmDialog
+            open={hostConfirmOpen && !!pickedHost}
+            title={`${pickedHost?.nickname ?? ""}님에게\n모임장을 넘길까요?`}
+            description={"넘긴 뒤에는 모임 소개 수정, 다음 책 정하기,\n모임 끝내기를 할 수 없어요."}
+            confirmLabel="넘기기"
+            busy={action === "host"}
+            onCancel={() => setHostConfirmOpen(false)}
+            onConfirm={async () => {
+              if (!pickedHost) return;
+              await run("host", () => apiClient.transferMeetingHost(meeting.id, pickedHost.userId));
+              setHostConfirmOpen(false);
+            }}
+          />
+
+          <ConfirmDialog
+            open={closeConfirmOpen}
+            icon={<YellowCheckIcon />}
+            title="모임을 끝낼까요?"
+            description={"모임을 끝내면\n더 이상 글을 올릴 수 없어요."}
+            confirmLabel="끝내기"
+            busy={action === "close"}
+            onCancel={() => setCloseConfirmOpen(false)}
+            onConfirm={async () => {
+              await run("close", () => apiClient.closeMeeting(meeting.id));
+              setCloseConfirmOpen(false);
+            }}
+          />
+
+          <ConfirmDialog
+            open={leaveConfirmOpen}
+            title="책모임에서 나갈까요?"
+            description="나가면 이 모임의 대화를 더 볼 수 없어요."
+            confirmLabel="나가기"
+            busy={action === "leave"}
+            onCancel={() => setLeaveConfirmOpen(false)}
+            onConfirm={() => run("leave", () => apiClient.leaveMeeting(meeting.id), { backOnDone: true })}
+          />
         </>
       ) : null}
     </main>
