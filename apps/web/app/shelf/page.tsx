@@ -141,14 +141,25 @@ function Cover({ book }: { book: ShelfEntry }) {
 }
 
 /** 리스트 뷰: 홈 '나의 리뷰'과 동일한 카드 형태. */
-function ReviewList({ books }: { books: ShelfEntry[] }) {
+function ReviewList({
+  books,
+  onDelete,
+  deletingKey,
+}: {
+  books: ShelfEntry[];
+  onDelete?: (key: string) => void;
+  deletingKey?: string | null;
+}) {
   return (
     <div className="flex flex-col gap-4">
       {books.map((book) => {
         const review = reviewText(book.oneLineNote);
         return (
           <div key={book.key} className="rounded-card bg-surface p-5">
-            <p className="text-base font-bold text-ink">{book.title}</p>
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-base font-bold text-ink">{book.title}</p>
+              {onDelete && <TrashButton onClick={() => onDelete(book.key)} busy={deletingKey === book.key} />}
+            </div>
             <p className="mt-1 text-sm text-muted">
               완독일 {book.endDate ?? "-"}
               {book.rating != null && <Stars rating={book.rating} />}
@@ -244,15 +255,31 @@ function ReadingBookCard({
 }
 
 /** 완독책 표지 그리드 — 표지만 보여주고 클릭하면 상세(리뷰). */
-function CoverGrid({ books, buildHref }: { books: ShelfEntry[]; buildHref?: (key: string) => string }) {
+function CoverGrid({
+  books,
+  buildHref,
+  onDelete,
+  deletingKey,
+}: {
+  books: ShelfEntry[];
+  buildHref?: (key: string) => string;
+  /** 있으면 표지 아래에 휴지통(완독 삭제) */
+  onDelete?: (key: string) => void;
+  deletingKey?: string | null;
+}) {
   return (
     <div className="grid grid-cols-3 gap-3">
       {books.map((book) => {
         const href = buildHref?.(book.key);
         const cover = <Cover book={book} />;
         return (
-          <div key={book.key}>
+          <div key={book.key} className="flex flex-col gap-2">
             {href ? <Link href={href}>{cover}</Link> : cover}
+            {onDelete && (
+              <div className="flex justify-end">
+                <TrashButton onClick={() => onDelete(book.key)} busy={deletingKey === book.key} />
+              </div>
+            )}
           </div>
         );
       })}
@@ -386,6 +413,21 @@ export default function ShelfPage() {
     }
   }
 
+  // 완독 삭제 → 기록(리뷰 포함) 삭제. 되돌릴 수 없으니 확인을 받는다.
+  async function handleDeleteCompleted(key: string) {
+    if (!window.confirm("완독한 책을 삭제할까요?\n남긴 리뷰와 고른 단어도 함께 지워져요.")) return;
+    setCancelingKey(key);
+    setActionError(null);
+    try {
+      await apiClient.cancelReadingRecord(Number(key));
+      setCompleted((prev) => prev.filter((b) => b.key !== key));
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "삭제에 실패했어요.");
+    } finally {
+      setCancelingKey(null);
+    }
+  }
+
   // 담아둔책 삭제 → 위시리스트 기록 삭제. 성공하면 담아둔책 목록에서 제거한다.
   async function handleCancelWishlist(key: string) {
     if (!window.confirm("이 책을 삭제할까요?")) return;
@@ -502,9 +544,14 @@ export default function ShelfPage() {
                   ))}
                 </div>
                 {completedView === "리스트" ? (
-                  <ReviewList books={completed} />
+                  <ReviewList books={completed} onDelete={handleDeleteCompleted} deletingKey={cancelingKey} />
                 ) : (
-                  <CoverGrid books={completed} buildHref={(key) => `/records/${key}/review`} />
+                  <CoverGrid
+                    books={completed}
+                    buildHref={(key) => `/records/${key}/review`}
+                    onDelete={handleDeleteCompleted}
+                    deletingKey={cancelingKey}
+                  />
                 )}
               </>
             )}
