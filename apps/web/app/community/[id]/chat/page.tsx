@@ -20,6 +20,9 @@ import { BubbleIcon, PaperPlaneIcon } from "../../../../components/icons";
 
 type ChatHeaderInfo = {
   name: string;
+  bookTitle: string;
+  /** 모임장만 '다음 책'을 정할 수 있다 */
+  isHost: boolean;
   coverImageUrl: string | null;
   spineImageUrl: string | null;
   primaryColor: string | null;
@@ -208,6 +211,30 @@ function ImageAttachment({ url, alt, mine }: { url: string; alt: string; mine: b
   );
 }
 
+/** 가는 회색 선 사이에 글자를 둔 구분선 */
+function DividerLabel({ children, strong = false }: { children: React.ReactNode; strong?: boolean }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className={`h-px flex-1 ${strong ? "bg-gray-400" : "bg-gray-300"}`} />
+      <span className={`shrink-0 text-xs ${strong ? "font-bold text-gray-900" : "text-gray-400"}`}>{children}</span>
+      <span className={`h-px flex-1 ${strong ? "bg-gray-400" : "bg-gray-300"}`} />
+    </div>
+  );
+}
+
+/** 다음 책 정함(시스템 메시지): 『이전 책』 끝 / ○○님이 다음 책을 『새 책』으로 정했어요 / 『새 책』 시작 (북메이트 시안) */
+function BookChangeNotice({ m }: { m: MeetingChatMessage }) {
+  return (
+    <div className="my-5 flex flex-col gap-2.5">
+      {m.prevBookTitle && <DividerLabel>『{m.prevBookTitle}』 끝</DividerLabel>}
+      <p className="text-center text-xs text-gray-500">
+        {m.senderNickname}님이 다음 책을 『{m.nextBookTitle}』(으)로 정했어요
+      </p>
+      <DividerLabel strong>『{m.nextBookTitle}』 시작</DividerLabel>
+    </div>
+  );
+}
+
 export default function MeetingChatPage() {
   const ready = useRequireAuth();
   const router = useRouter();
@@ -222,6 +249,10 @@ export default function MeetingChatPage() {
 
   const [header, setHeader] = useState<ChatHeaderInfo | null>(null);
   const [messages, setMessages] = useState<MeetingChatMessage[]>([]);
+  const lastBookChangeId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) if (messages[i].type === "BOOK_CHANGE") return messages[i].id;
+    return null;
+  }, [messages]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -321,6 +352,8 @@ export default function MeetingChatPage() {
         if (!cancelled)
           setHeader({
             name: m.name,
+            bookTitle: m.book.title,
+            isHost: m.isHost,
             coverImageUrl: m.book.coverImageUrl,
             spineImageUrl: m.book.spineImageUrl,
             primaryColor: m.book.primaryColor,
@@ -331,7 +364,8 @@ export default function MeetingChatPage() {
       () => {},
     );
     return () => { cancelled = true; };
-  }, [ready, meetingId]);
+    // 다음 책이 정해지면(BOOK_CHANGE 메시지 도착) 헤더의 표지·책 제목을 다시 불러온다
+  }, [ready, meetingId, lastBookChangeId]);
 
   // 최초 로드
   useEffect(() => {
@@ -512,12 +546,17 @@ export default function MeetingChatPage() {
         {/* 모임명 클릭 시 모임 소개 페이지로 이동 */}
         <Link href={`/community/${meetingId}`} className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-bold text-gray-900">{header?.name ?? "대화방"}</h1>
+          {header && <p className="truncate text-sm font-bold text-gray-900">{header.bookTitle}</p>}
           <p className="text-xs text-gray-400">
             {header ? `${header.memberCount}명 참여중 · 정보 보기` : "참여자 대화방"}
           </p>
         </Link>
         <button
-          onClick={() => window.alert("준비 중이에요.")}
+          onClick={() =>
+            header?.isHost
+              ? router.push(`/community/${meetingId}/next-book`)
+              : window.alert("다음 책은 모임장만 정할 수 있어요.")
+          }
           className="shrink-0 rounded-full border border-gray-300 px-3 py-1.5 text-xs font-bold text-gray-900 transition-colors hover:bg-gray-50"
         >
           다음 책 →
@@ -563,11 +602,14 @@ export default function MeetingChatPage() {
             const next = messages[i + 1];
             const d = new Date(m.createdAt);
             const showDate = !prev || !sameDay(new Date(prev.createdAt), d);
-            const startOfGroup = showDate || !prev || prev.senderId !== m.senderId;
+            // 다음 책 구분선 앞뒤로는 말풍선 묶음을 끊는다
+            const startOfGroup =
+              showDate || !prev || prev.senderId !== m.senderId || prev.type === "BOOK_CHANGE";
             const endOfGroup =
               !next ||
               !sameDay(new Date(next.createdAt), d) ||
-              next.senderId !== m.senderId;
+              next.senderId !== m.senderId ||
+              next.type === "BOOK_CHANGE";
 
             // 리액션 집계 칩(양쪽 메시지 공통). 내가 누른 이모지는 강조.
             const chips = m.reactions.length > 0 && (
@@ -600,7 +642,9 @@ export default function MeetingChatPage() {
                   </div>
                 )}
 
-                {m.mine ? (
+                {m.type === "BOOK_CHANGE" ? (
+                  <BookChangeNotice m={m} />
+                ) : m.mine ? (
                   <div className={startOfGroup ? "mt-3" : "mt-0.5"}>
                     {/* 내 말풍선: 화이트 + 검정 외곽선, 말 길이와 상관없이 가로 꽉 차게(12/01 요청). 시간은 아래 오른쪽 */}
                     <div className="flex w-full flex-col items-stretch gap-1">

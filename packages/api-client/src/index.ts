@@ -209,7 +209,14 @@ export type MeetingChatMessage = {
   createdAt: string;
   mine: boolean;
   reactions: MeetingChatReaction[];
+  /** TEXT(일반) | BOOK_CHANGE(모임장이 다음 책을 정함 — 구분선으로 표시). 구버전 응답은 없을 수 있다. */
+  type?: MeetingChatMessageType;
+  /** BOOK_CHANGE일 때 이전/다음 책 제목 */
+  prevBookTitle?: string | null;
+  nextBookTitle?: string | null;
 };
+
+export type MeetingChatMessageType = "TEXT" | "BOOK_CHANGE";
 
 export type CreateMeetingPayload = {
   readingMode: ReadingMode;
@@ -694,6 +701,13 @@ export const apiClient = {
 
   // ---------- 모임 채팅 ----------
   /** 모임 메시지 목록. afterId가 있으면 그 이후 새 메시지만(폴링) */
+  /** 다음 책 정하기(모임장만). 모임 책을 바꾸고 채팅에 남은 시스템 메시지를 돌려준다. */
+  setMeetingNextBook: (id: number, bookId: number) =>
+    request<MeetingChatMessage>(`/meetings/${id}/messages/next-book`, {
+      method: "POST",
+      body: JSON.stringify({ bookId }),
+    }),
+
   getMeetingMessages: (id: number, afterId?: number) =>
     request<MeetingChatMessage[]>(
       `/meetings/${id}/messages${afterId != null ? `?afterId=${afterId}` : ""}`
