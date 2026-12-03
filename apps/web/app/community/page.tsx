@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   apiClient,
+  resolveAssetUrl,
   type BookNote,
   type Meeting,
 } from "@booktalk/api-client";
@@ -27,65 +28,45 @@ function matchesQuery(b: { title: string; author: string | null }, q: string): b
   return norm(b.title).includes(key) || norm(b.author ?? "").includes(key);
 }
 
-/** 혼자 북톡 작성일 표기(예: 2026.10.24) */
-function formatNoteDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`;
-}
+/**
+ * 혼자 북톡 카드(북메이트.svg 혼자기록 — 리스트는 포스트잇 요소 활용)
+ * - 사진 있는 기록: 위 사진 / 아래 글 2줄 + 책 제목
+ * - 글만 있는 기록: 포스트잇(큰 따옴표, 오른쪽 위 접힌 모서리), 흰색·연회색 번갈아
+ */
+function BookNoteCard({ note, index, onOpen }: { note: BookNote; index: number; onOpen: (note: BookNote) => void }) {
+  const image = resolveAssetUrl(note.imageUrl);
+  const bookTitle = note.book?.title ?? "책 없이 남긴 기록";
+  const open = () => onOpen(note);
+  const common =
+    "relative flex aspect-[1/1.05] w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-ink text-left";
 
-/** 혼자 북톡 카드 — 썸네일은 책표지, 클릭하면 이미지+글 상세 모달 */
-function BookNoteCard({
-  note,
-  onOpen,
-  onDelete,
-}: {
-  note: BookNote;
-  onOpen: (note: BookNote) => void;
-  onDelete: (id: number) => void;
-}) {
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={() => onOpen(note)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen(note);
-        }
-      }}
-      className="flex cursor-pointer gap-3 rounded-2xl border border-gray-200 bg-white p-3 transition-colors hover:bg-gray-50"
-    >
-      <MeetingCover
-        title={note.book?.title ?? ""}
-        coverImageUrl={note.book?.coverImageUrl ?? note.book?.spineImageUrl ?? null}
-        primaryColor={note.book?.primaryColor ?? null}
-        className="h-20 w-14 shrink-0"
-      />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-xs text-gray-400">{formatNoteDate(note.createdAt)}</span>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(note.id);
-            }}
-            aria-label="삭제"
-            className="shrink-0 text-xs text-gray-300 hover:text-gray-500"
-          >
-            삭제
-          </button>
+  if (image) {
+    return (
+      <button type="button" onClick={open} className={`${common} bg-white`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={image} alt="" className="h-[52%] w-full shrink-0 border-b border-ink bg-[#F2F2F2] object-cover" />
+        <div className="flex min-h-0 flex-1 flex-col justify-between px-3 py-2.5">
+          <p className="line-clamp-2 text-[13px] leading-snug text-gray-900">{note.content || "사진 기록"}</p>
+          <p className="truncate text-[11px] text-gray-400">{bookTitle}</p>
         </div>
-        {note.book && (
-          <p className="mt-0.5 truncate text-sm font-bold text-gray-900">{note.book.title}</p>
-        )}
-        {note.content && (
-          <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-gray-400">{note.content}</p>
-        )}
-      </div>
-    </div>
+      </button>
+    );
+  }
+
+  const gray = index % 2 === 1;
+  return (
+    <button type="button" onClick={open} className={`${common} ${gray ? "bg-[#F2F2F2]" : "bg-white"} px-3 pb-2.5 pt-3`}>
+      {/* 접힌 모서리 */}
+      <span
+        aria-hidden
+        className={`absolute right-0 top-0 h-6 w-6 rounded-bl-[3px] border-b border-l border-ink ${gray ? "bg-white" : "bg-[#F2F2F2]"}`}
+      />
+      <span aria-hidden className="font-serif text-3xl font-black leading-none text-gray-300">
+        &ldquo;
+      </span>
+      <p className="mt-2 line-clamp-4 flex-1 text-[13px] leading-snug text-gray-900">{note.content}</p>
+      <p className="truncate text-[11px] text-gray-400">{bookTitle}</p>
+    </button>
   );
 }
 
@@ -257,19 +238,6 @@ function CommunityPageInner() {
     return () => { cancelled = true; };
   }, [ready]);
 
-  // 혼자 북톡 삭제
-  async function handleDeleteNote(id: number) {
-    if (!window.confirm("이 기록을 삭제할까요?")) return;
-    const prev = notes;
-    setNotes((list) => list.filter((n) => n.id !== id)); // 낙관적 제거
-    try {
-      await apiClient.deleteBookNote(id);
-    } catch {
-      setNotes(prev); // 실패 시 복구
-      window.alert("삭제에 실패했어요. 다시 시도해주세요.");
-    }
-  }
-
   // 혼자 북톡에 등장하는 책(중복 제거, 최근 기록 순)
   const noteBooks = notes.reduce<{ id: number; title: string; author: string | null; coverImageUrl: string | null }[]>(
     (acc, n) => {
@@ -372,16 +340,16 @@ function CommunityPageInner() {
                   <span aria-hidden className="text-[10px]">▾</span>
                 </button>
               </div>
-              <div className="mt-3 flex flex-col gap-3">
-                {filteredNotes.length === 0 && (
-                  <p className="py-10 text-center text-sm text-gray-400">이 책으로 남긴 기록이 없어요</p>
-                )}
-                {filteredNotes.map((n) => (
+              {filteredNotes.length === 0 && (
+                <p className="py-10 text-center text-sm text-gray-400">이 책으로 남긴 기록이 없어요</p>
+              )}
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                {filteredNotes.map((n, i) => (
                   <BookNoteCard
                     key={n.id}
                     note={n}
+                    index={i}
                     onOpen={(note) => router.push(`/community/notes/${note.id}`)}
-                    onDelete={handleDeleteNote}
                   />
                 ))}
               </div>
