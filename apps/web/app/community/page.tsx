@@ -12,7 +12,7 @@ import {
 import { useRequireAuth } from "../../lib/useRequireAuth";
 import { useIsEmbeddedApp } from "../../lib/embeddedApp";
 import { BottomNav } from "../../components/bottom-nav";
-import { PlusIcon } from "../../components/icons";
+import { PlusIcon, TrashIcon } from "../../components/icons";
 import { NotifyAndAddBookActions } from "../../components/header-actions";
 import { getLastSeenMessageId } from "../../lib/chatSeen";
 import { ReadingModeBadge, MeetingCover } from "../../components/community";
@@ -33,40 +33,79 @@ function matchesQuery(b: { title: string; author: string | null }, q: string): b
  * - 사진 있는 기록: 위 사진 / 아래 글 2줄 + 책 제목
  * - 글만 있는 기록: 포스트잇(큰 따옴표, 오른쪽 위 접힌 모서리), 흰색·연회색 번갈아
  */
-function BookNoteCard({ note, index, onOpen }: { note: BookNote; index: number; onOpen: (note: BookNote) => void }) {
+function BookNoteCard({
+  note,
+  index,
+  onOpen,
+  onDelete,
+}: {
+  note: BookNote;
+  index: number;
+  onOpen: (note: BookNote) => void;
+  onDelete: (id: number) => void;
+}) {
   const image = resolveAssetUrl(note.imageUrl);
   const bookTitle = note.book?.title ?? "책 없이 남긴 기록";
+  const gray = !image && index % 2 === 1;
   const open = () => onOpen(note);
-  const common =
-    "relative flex aspect-[1/1.05] w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-ink text-left";
 
-  if (image) {
-    return (
-      <button type="button" onClick={open} className={`${common} bg-white`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={image} alt="" className="h-[52%] w-full shrink-0 border-b border-ink bg-[#F2F2F2] object-cover" />
-        <div className="flex min-h-0 flex-1 flex-col justify-between px-3 py-2.5">
-          <p className="line-clamp-2 text-[13px] leading-snug text-gray-900">{note.content || "사진 기록"}</p>
-          <p className="truncate text-[11px] text-gray-400">{bookTitle}</p>
-        </div>
+  // 카드 아래: 책 제목 + 삭제(휴지통). 카드 열기와 겹치지 않게 클릭 전파를 막는다.
+  const footer = (
+    <div className="flex items-center gap-1">
+      <p className="min-w-0 flex-1 truncate text-[11px] text-gray-400">{bookTitle}</p>
+      <button
+        type="button"
+        aria-label="삭제"
+        onClick={(e) => {
+          e.stopPropagation();
+          onDelete(note.id);
+        }}
+        className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-gray-400 hover:bg-black/5 hover:text-gray-700"
+      >
+        <TrashIcon size={13} />
       </button>
-    );
-  }
+    </div>
+  );
 
-  const gray = index % 2 === 1;
   return (
-    <button type="button" onClick={open} className={`${common} ${gray ? "bg-[#F2F2F2]" : "bg-white"} px-3 pb-2.5 pt-3`}>
-      {/* 접힌 모서리 */}
-      <span
-        aria-hidden
-        className={`absolute right-0 top-0 h-6 w-6 rounded-bl-[3px] border-b border-l border-ink ${gray ? "bg-white" : "bg-[#F2F2F2]"}`}
-      />
-      <span aria-hidden className="font-serif text-3xl font-black leading-none text-gray-300">
-        &ldquo;
-      </span>
-      <p className="mt-2 line-clamp-4 flex-1 text-[13px] leading-snug text-gray-900">{note.content}</p>
-      <p className="truncate text-[11px] text-gray-400">{bookTitle}</p>
-    </button>
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={open}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          open();
+        }
+      }}
+      className={`relative flex aspect-[1/1.05] w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-ink text-left ${
+        gray ? "bg-[#F2F2F2]" : "bg-white"
+      } ${image ? "" : "px-3 pb-1.5 pt-3"}`}
+    >
+      {image ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={image} alt="" className="h-[52%] w-full shrink-0 border-b border-ink bg-[#F2F2F2] object-cover" />
+          <div className="flex min-h-0 flex-1 flex-col justify-between px-3 pb-1.5 pt-2.5">
+            <p className="line-clamp-2 text-[13px] leading-snug text-gray-900">{note.content || "사진 기록"}</p>
+            {footer}
+          </div>
+        </>
+      ) : (
+        <>
+          {/* 접힌 모서리 */}
+          <span
+            aria-hidden
+            className={`absolute right-0 top-0 h-6 w-6 rounded-bl-[3px] border-b border-l border-ink ${gray ? "bg-white" : "bg-[#F2F2F2]"}`}
+          />
+          <span aria-hidden className="font-serif text-3xl font-black leading-none text-gray-300">
+            &ldquo;
+          </span>
+          <p className="mt-2 line-clamp-4 flex-1 text-[13px] leading-snug text-gray-900">{note.content}</p>
+          {footer}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -238,6 +277,19 @@ function CommunityPageInner() {
     return () => { cancelled = true; };
   }, [ready]);
 
+  // 혼자 북톡 삭제
+  async function handleDeleteNote(id: number) {
+    if (!window.confirm("이 기록을 삭제할까요?")) return;
+    const prev = notes;
+    setNotes((list) => list.filter((n) => n.id !== id)); // 낙관적 제거
+    try {
+      await apiClient.deleteBookNote(id);
+    } catch {
+      setNotes(prev); // 실패 시 복구
+      window.alert("삭제에 실패했어요. 다시 시도해주세요.");
+    }
+  }
+
   // 혼자 북톡에 등장하는 책(중복 제거, 최근 기록 순)
   const noteBooks = notes.reduce<{ id: number; title: string; author: string | null; coverImageUrl: string | null }[]>(
     (acc, n) => {
@@ -350,6 +402,7 @@ function CommunityPageInner() {
                     note={n}
                     index={i}
                     onOpen={(note) => router.push(`/community/notes/${note.id}`)}
+                    onDelete={handleDeleteNote}
                   />
                 ))}
               </div>
