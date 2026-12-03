@@ -48,7 +48,8 @@ const PILL_VARIANT: Record<PillVariant, string> = {
   primary: "bg-neutral-200 text-ink hover:bg-neutral-300",
   /** 노란 포인트 버튼 + 얇은 검정 외곽선 (12/01 요청: 온보딩 다음·시작하기) */
   point: "border border-ink bg-point text-ink hover:brightness-95",
-  outline: "border-bold border-line text-ink hover:bg-fill",
+  /** 외곽선 버튼은 얇은 1px 선(12/1 요청 2: 로그인 버튼 외곽선 얇게) */
+  outline: "border border-line text-ink hover:bg-fill",
   ghost: "text-ink hover:bg-fill",
 };
 

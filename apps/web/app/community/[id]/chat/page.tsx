@@ -138,16 +138,7 @@ function AttachmentBlock({ m, mine }: { m: MeetingChatMessage; mine: boolean }) 
   if (!url) return null;
 
   if (m.attachmentType === "IMAGE") {
-    return (
-      <a href={url} target="_blank" rel="noreferrer" className="block">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={url}
-          alt={m.attachmentName ?? "이미지"}
-          className="max-h-64 max-w-full rounded-2xl object-cover"
-        />
-      </a>
-    );
+    return <ImageAttachment url={url} alt={m.attachmentName ?? "이미지"} mine={mine} />;
   }
 
   // FILE — 다운로드 카드. name 쿼리로 원본 파일명을 넘겨 서버가 Content-Disposition에 지정.
@@ -158,18 +149,62 @@ function AttachmentBlock({ m, mine }: { m: MeetingChatMessage; mine: boolean }) 
     <a
       href={downloadUrl}
       download={name}
-      className={`flex items-center gap-3 rounded-2xl border px-3.5 py-3 shadow-sm transition-colors ${
-        mine
-          ? "border-gray-700 bg-gray-800 text-white hover:bg-gray-700"
-          : "border-gray-200 bg-white text-gray-900 hover:bg-gray-50"
+      className={`flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-3 text-gray-900 transition-colors hover:bg-gray-50 ${
+        mine ? "w-full border-ink" : "border-gray-200 shadow-sm"
       }`}
     >
-      <FileIcon size={26} className={mine ? "text-white/80" : "text-gray-400"} />
+      <FileIcon size={26} className="text-gray-400" />
       <span className="min-w-0">
         <span className="block max-w-[180px] truncate text-sm font-medium">{name}</span>
-        <span className={`text-xs ${mine ? "text-white/60" : "text-gray-400"}`}>{meta}</span>
+        <span className="text-xs text-gray-400">{meta}</span>
       </span>
     </a>
+  );
+}
+
+/**
+ * 채팅 사진: 탭하면 같은 화면 위 전체화면 뷰어로 연다.
+ * 새 탭(target=_blank)으로 열면 앱 WebView에서 나갈 방법이 없어 앱을 꺼야 했다(12/01 요청) — 상단에 닫기(X)를 둔다.
+ */
+function ImageAttachment({ url, alt, mine }: { url: string; alt: string; mine: boolean }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={`block ${mine ? "w-full" : ""}`} aria-label="사진 크게 보기">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={url}
+          alt={alt}
+          className={`max-h-64 rounded-2xl object-cover ${mine ? "w-full" : "max-w-full"}`}
+        />
+      </button>
+      {open && (
+        <div role="dialog" aria-modal className="fixed inset-0 z-[60] flex flex-col bg-black">
+          <div className="flex items-center px-3 pb-2 pt-[max(2rem,env(safe-area-inset-top))]">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="닫기"
+              className="flex h-10 w-10 items-center justify-center text-3xl leading-none text-white"
+            >
+              ×
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1 items-center justify-center p-2" onClick={() => setOpen(false)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={url} alt={alt} className="max-h-full max-w-full object-contain" />
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -456,9 +491,9 @@ export default function MeetingChatPage() {
   if (!ready) return null;
 
   return (
-    <main className="mx-auto flex h-screen max-w-md flex-col bg-[#eef1f6]">
+    <main className="mx-auto flex h-screen max-w-md flex-col bg-[#F5F5F5]">
       {/* 헤더 */}
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-gray-200/80 bg-white/90 px-3 py-3 backdrop-blur">
+      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-gray-200/80 bg-white/90 px-3 pb-3 pt-[max(2rem,env(safe-area-inset-top))] backdrop-blur">
         <button
           onClick={() => router.back()}
           aria-label="뒤로"
@@ -567,23 +602,22 @@ export default function MeetingChatPage() {
 
                 {m.mine ? (
                   <div className={startOfGroup ? "mt-3" : "mt-0.5"}>
-                    <div className="flex items-end justify-end gap-1.5">
-                      {endOfGroup && (
-                        <span className="mb-0.5 shrink-0 text-[10px] text-gray-400">{formatTime(m.createdAt)}</span>
+                    {/* 내 말풍선: 화이트 + 검정 외곽선, 말 길이와 상관없이 가로 꽉 차게(12/01 요청). 시간은 아래 오른쪽 */}
+                    <div className="flex w-full flex-col items-stretch gap-1">
+                      <AttachmentBlock m={m} mine />
+                      {m.content && (
+                        <p
+                          className={`w-full whitespace-pre-wrap break-words border border-ink bg-white px-3.5 py-2.5 text-sm leading-relaxed text-gray-900 ${
+                            startOfGroup ? "rounded-2xl rounded-tr-md" : "rounded-2xl"
+                          }`}
+                        >
+                          {m.content}
+                        </p>
                       )}
-                      <div className="flex max-w-[74%] flex-col items-end gap-1">
-                        <AttachmentBlock m={m} mine />
-                        {m.content && (
-                          <p
-                            className={`w-fit max-w-full whitespace-pre-wrap break-words bg-gray-900 px-3.5 py-2 text-sm leading-relaxed text-white ${
-                              startOfGroup ? "rounded-2xl rounded-tr-md" : "rounded-2xl"
-                            }`}
-                          >
-                            {m.content}
-                          </p>
-                        )}
-                      </div>
                     </div>
+                    {endOfGroup && (
+                      <p className="mt-0.5 text-right text-[10px] text-gray-400">{formatTime(m.createdAt)}</p>
+                    )}
                     {chips}
                   </div>
                 ) : (

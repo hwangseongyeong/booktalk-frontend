@@ -142,16 +142,16 @@ export default function HomePage() {
   return (
     <main className="app-shell px-6 pb-28 pt-8">
       {/* 헤더: 좌측 로고 + 우측 알림·책등록 */}
-      <header className="flex items-start justify-between">
+      <header className="mt-3 flex items-start justify-between">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="text42" width={132} style={{ width: 132 }} className="mt-1 h-auto" />
+        <img src="/logo.png" alt="text42" width={112} style={{ width: 112 }} className="mt-1 h-auto" />
         <div className="flex items-center gap-5">
           <NotifyAndAddBookActions />
         </div>
       </header>
 
       {/* 히어로 타이틀 */}
-      <h1 className="mt-6 text-[26px] font-bold leading-snug text-ink">
+      <h1 className="mt-5 text-[26px] font-bold leading-snug text-ink">
         지금은 어떤 책과
         <br />
         놀고 있나요?!

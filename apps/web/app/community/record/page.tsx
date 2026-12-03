@@ -8,6 +8,7 @@ import {
   type ReadingRecord,
 } from "@booktalk/api-client";
 import { useRequireAuth } from "../../../lib/useRequireAuth";
+import { CameraSparkleIcon } from "../../../components/icons";
 
 // 카메라로 다녀오는 동안 작성 중이던 글을 유지하기 위한 임시 저장 키
 const DRAFT_KEY = "booktalk:recordDraft";
@@ -183,10 +184,8 @@ function RecordWriteInner() {
             onClick={goToCamera}
             className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-gray-300 py-10 text-gray-400 hover:bg-gray-50"
           >
-            <span className="text-3xl" aria-hidden>
-              📷
-            </span>
-            <span className="text-sm font-bold">사진 추가 (선택)</span>
+            <CameraSparkleIcon size={44} className="text-gray-700" />
+            <span className="text-sm font-medium">사진 추가하기 (선택)</span>
           </button>
         )}
 
@@ -194,10 +193,12 @@ function RecordWriteInner() {
         {books.length > 0 && (
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-bold text-gray-700">책 연결 (선택)</span>
+            {/* 박스가 얇아 보여 세로를 키움(12/01 요청). iOS는 기본 select 높이를 무시하므로 appearance-none + 꺾쇠 직접 표시 */}
+            <span className="relative">
             <select
               value={bookId}
               onChange={(e) => setBookId(e.target.value === "" ? "" : Number(e.target.value))}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-[15px] text-gray-900"
+              className="h-14 w-full appearance-none rounded-2xl border border-gray-300 bg-white pl-4 pr-10 text-[15px] text-gray-900"
             >
               <option value="">책 없이 기록</option>
               {books.map((r) => (
@@ -206,6 +207,12 @@ function RecordWriteInner() {
                 </option>
               ))}
             </select>
+              <span aria-hidden className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 9 L12 15 L18 9" />
+                </svg>
+              </span>
+            </span>
           </label>
         )}
 

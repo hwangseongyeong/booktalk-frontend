@@ -190,6 +190,22 @@ export function CameraIcon(props: IconProps) {
   );
 }
 
+/** 사진 추가(기록 남기기): 얇은 선 카메라 + 오른쪽 위 반짝임 3줄 + 노란 플래시 점 (12/01 요청 시안) */
+export function CameraSparkleIcon({ size = 40, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden {...props}>
+      <g stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 15 a2.5 2.5 0 0 1 2.5 -2.5 h4 l2.2 -3.5 h8.6 l2.2 3.5 h4 a2.5 2.5 0 0 1 2.5 2.5 v13 a2.5 2.5 0 0 1 -2.5 2.5 h-21 a2.5 2.5 0 0 1 -2.5 -2.5 Z" />
+        <circle cx="19" cy="21" r="5" />
+        <line x1="30" y1="5.5" x2="31" y2="2.5" />
+        <line x1="32.5" y1="7.5" x2="35.5" y2="5.5" />
+        <line x1="33.5" y1="10.5" x2="36.5" y2="10.5" />
+      </g>
+      <rect x="28" y="15" width="3.5" height="2.4" rx="0.8" fill="#F6E05E" stroke="currentColor" strokeWidth={1} />
+    </svg>
+  );
+}
+
 export function CheckIcon(props: IconProps) {
   return (
     <svg {...base(props)} aria-hidden>

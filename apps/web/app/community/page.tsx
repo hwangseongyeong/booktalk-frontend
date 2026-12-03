@@ -9,7 +9,7 @@ import {
   type Meeting,
 } from "@booktalk/api-client";
 import { useRequireAuth } from "../../lib/useRequireAuth";
-import { formatDday } from "../../lib/meetings";
+import { useIsEmbeddedApp } from "../../lib/embeddedApp";
 import { BottomNav } from "../../components/bottom-nav";
 import { PlusIcon } from "../../components/icons";
 import { NotifyAndAddBookActions } from "../../components/header-actions";
@@ -107,7 +107,6 @@ function MeetingListCard({ meeting, hasNewTalk }: { meeting: Meeting; hasNewTalk
               </span>
             )}
           </span>
-          <span className="shrink-0 text-sm font-bold text-gray-900">{formatDday(meeting.dday)}</span>
         </div>
         <p className="mt-1.5 truncate text-base font-bold text-gray-900">{meeting.name}</p>
         <p className="mt-0.5 truncate text-sm text-gray-400">
@@ -148,8 +147,10 @@ function EmptyState({
 
 /** 오른쪽 아래 노란 원형 버튼(+) — 탭별로 모임 만들기 / 기록하기 (12/01 요청) */
 function FloatingAction({ label, href }: { label: string; href: string }) {
+  // 앱에서는 웹 하단바(h-20)가 숨겨지고 네이티브 탭바가 아래에 붙으므로, 탭바 바로 위로 내린다(12/01 요청 6).
+  const embedded = useIsEmbeddedApp();
   return (
-    <div className="pointer-events-none fixed bottom-24 left-1/2 z-40 flex w-full max-w-md -translate-x-1/2 justify-end px-5">
+    <div className={`pointer-events-none fixed ${embedded ? "bottom-4" : "bottom-24"} left-1/2 z-40 flex w-full max-w-md -translate-x-1/2 justify-end px-5`}>
       <Link href={href} aria-label={label} className="pointer-events-auto flex flex-col items-center gap-1">
         <span className="flex h-14 w-14 items-center justify-center rounded-full border border-ink bg-point text-ink">
           <PlusIcon size={22} />
