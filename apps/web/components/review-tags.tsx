@@ -75,7 +75,7 @@ export function WordSection({
               disabled={disabled}
               className={`flex min-h-[36px] items-center justify-center rounded-full border px-1.5 py-1.5 text-center text-xs font-medium leading-tight break-keep transition-colors ${
                 active
-                  ? "border-gray-400 bg-point text-gray-900"
+                  ? "border-ink bg-point text-gray-900"
                   : disabled
                     ? "cursor-not-allowed border-gray-200 bg-white text-gray-300"
                     : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"

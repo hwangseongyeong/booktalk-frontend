@@ -42,7 +42,16 @@ export default function CompleteReadingPage() {
         if (cancelled) return;
         const found = records.find((r) => r.id === recordId) ?? null;
         setRecord(found);
-        if (!found) setError("완독 처리할 책을 찾지 못했어요. 이미 완독했거나 삭제된 기록일 수 있어요.");
+        if (!found) {
+          setError("완독 처리할 책을 찾지 못했어요. 이미 완독했거나 삭제된 기록일 수 있어요.");
+          return;
+        }
+        // '읽는 중으로 되돌리기'한 책은 리뷰 값이 남아 있다 → 다시 완독할 때 폼을 채워 준다.
+        if (found.rating != null) setRating(found.rating);
+        if (found.readAmount) setReadAmount(found.readAmount as ReadAmount);
+        const savedFeelings = [...found.emotions, ...found.moods].filter((w) => FEELINGS.includes(w));
+        if (savedFeelings.length > 0) setFeelings(savedFeelings);
+        if (found.oneLineNote) setOneLineNote(found.oneLineNote);
       })
       .catch((e) => {
         if (!cancelled) setError(e instanceof Error ? e.message : "기록을 불러오지 못했어요.");
@@ -161,7 +170,7 @@ export default function CompleteReadingPage() {
                   onClick={() => setReadAmount(value)}
                   className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
                     readAmount === value
-                      ? "border-gray-400 bg-point text-gray-900"
+                      ? "border-ink bg-point text-gray-900"
                       : "border-gray-300 text-gray-500 hover:bg-gray-50"
                   }`}
                 >
@@ -181,7 +190,7 @@ export default function CompleteReadingPage() {
                   aria-label={`별점 ${n}점`}
                   onClick={() => setRating((prev) => (prev === n ? 0 : n))}
                   className={`text-2xl leading-none transition-colors ${
-                    n <= rating ? "text-yellow-400" : "text-gray-300"
+                    n <= rating ? "text-point [-webkit-text-stroke:1px_#111111]" : "text-gray-300"
                   }`}
                 >
                   {n <= rating ? "★" : "☆"}

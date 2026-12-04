@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   apiClient,
@@ -73,19 +73,21 @@ function BookNoteCard({
       tabIndex={0}
       onClick={open}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return; // 안쪽 삭제 버튼의 키 입력은 그 버튼이 처리
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           open();
         }
       }}
-      className={`relative flex aspect-[1/1.05] w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-ink text-left ${
+      // 테두리·모서리는 함께 북톡 모임 카드와 맞춤(12/03 회의: 너무 진한 검정 → 중간 회색, 덜 둥글게)
+      className={`relative flex aspect-[1/1.05] w-full cursor-pointer flex-col overflow-hidden rounded-xl border border-gray-300 text-left ${
         gray ? "bg-[#F2F2F2]" : "bg-white"
       } ${image ? "" : "px-3 pb-1.5 pt-3"}`}
     >
       {image ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={image} alt="" className="h-[52%] w-full shrink-0 border-b border-ink bg-[#F2F2F2] object-cover" />
+          <img src={image} alt="" className="h-[52%] w-full shrink-0 border-b border-gray-300 bg-[#F2F2F2] object-cover" />
           <div className="flex min-h-0 flex-1 flex-col justify-between px-3 pb-1.5 pt-2.5">
             <p className="line-clamp-2 text-[13px] leading-snug text-gray-900">{note.content || "사진 기록"}</p>
             {footer}
@@ -96,7 +98,7 @@ function BookNoteCard({
           {/* 접힌 모서리 */}
           <span
             aria-hidden
-            className={`absolute right-0 top-0 h-6 w-6 rounded-bl-[3px] border-b border-l border-ink ${gray ? "bg-white" : "bg-[#F2F2F2]"}`}
+            className={`absolute right-0 top-0 h-6 w-6 rounded-bl-[3px] border-b border-l border-gray-300 ${gray ? "bg-white" : "bg-[#F2F2F2]"}`}
           />
           <span aria-hidden className="font-serif text-3xl font-black leading-none text-gray-300">
             &ldquo;
@@ -114,7 +116,8 @@ function MeetingListCard({ meeting, hasNewTalk }: { meeting: Meeting; hasNewTalk
   return (
     <Link
       href={`/community/${meeting.id}/chat`}
-      className="relative flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-4 transition-colors hover:bg-gray-50"
+      // 테두리·모서리는 혼자 북톡 포스트잇 카드와 맞춤(12/03 회의: 연한 회색 → 조금 진하게, 덜 둥글게)
+      className="relative flex items-start gap-4 rounded-xl border border-gray-300 bg-white p-4 transition-colors hover:bg-gray-50"
     >
       <MeetingCover
         title={meeting.book.title}
@@ -205,6 +208,14 @@ function CommunityPageInner() {
   const [tab, setTab] = useState<BookmateTab>(
     searchParams.get("tab") === "solo" ? "혼자 북톡" : "함께 북톡",
   );
+  // 탭을 바꾸면 URL(?tab=solo)도 바꿔 둔다 → 상세에서 뒤로 왔을 때 보던 탭이 그대로 열린다
+  const changeTab = useCallback(
+    (t: BookmateTab) => {
+      setTab(t);
+      router.replace(t === "혼자 북톡" ? "/community?tab=solo" : "/community", { scroll: false });
+    },
+    [router],
+  );
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -280,12 +291,13 @@ function CommunityPageInner() {
   // 혼자 북톡 삭제
   async function handleDeleteNote(id: number) {
     if (!window.confirm("이 기록을 삭제할까요?")) return;
-    const prev = notes;
+    const removed = notes.find((n) => n.id === id);
     setNotes((list) => list.filter((n) => n.id !== id)); // 낙관적 제거
     try {
       await apiClient.deleteBookNote(id);
     } catch {
-      setNotes(prev); // 실패 시 복구
+      // 실패한 기록만 되돌린다(그 사이 다른 삭제는 유지), 최신 순 정렬 유지
+      if (removed) setNotes((list) => [...list, removed].sort((a, b) => b.id - a.id));
       window.alert("삭제에 실패했어요. 다시 시도해주세요.");
     }
   }
@@ -300,7 +312,9 @@ function CommunityPageInner() {
     },
     [],
   );
-  const filteredNotes = bookFilter == null ? notes : notes.filter((n) => n.book?.id === bookFilter);
+  // 고른 책의 기록이 모두 지워지면 '전체 책'으로 되돌아간 것처럼 보이므로 실제 필터도 해제한다
+  const activeFilter = bookFilter != null && noteBooks.some((b) => b.id === bookFilter) ? bookFilter : null;
+  const filteredNotes = activeFilter == null ? notes : notes.filter((n) => n.book?.id === activeFilter);
 
   if (!ready) return null;
 
@@ -329,7 +343,7 @@ function CommunityPageInner() {
           return (
             <button
               key={t}
-              onClick={() => setTab(t)}
+              onClick={() => changeTab(t)}
               className={`-mb-px flex-1 border-b-2 pb-3 text-center text-[15px] transition-colors ${
                 active
                   ? "border-gray-900 font-bold text-gray-900"
@@ -351,7 +365,7 @@ function CommunityPageInner() {
             ) : error ? (
               <p className="py-16 text-center text-sm text-red-600">{error}</p>
             ) : hasMeetings ? (
-              <div className="mt-3 flex flex-col gap-4">
+              <div className="mt-3 flex flex-col gap-4 pb-[6.5rem]">
                 <p className="text-right text-xs font-medium text-gray-400">{meetings.length}개의 모임 운영중</p>
                 {meetings.map((m) => (
                   <MeetingListCard key={m.id} meeting={m} hasNewTalk={newTalkIds.has(m.id)} />
@@ -380,14 +394,14 @@ function CommunityPageInner() {
                 <button
                   type="button"
                   onClick={() => {
-                    setFilterDraft(bookFilter);
+                    setFilterDraft(activeFilter);
                     setFilterQuery("");
                     setFilterOpen(true);
                   }}
                   className="flex max-w-full items-center gap-1 rounded-full border border-ink px-3.5 py-1.5 text-xs font-bold text-ink"
                 >
                   <span className="truncate">
-                    {bookFilter == null ? "전체 책" : noteBooks.find((b) => b.id === bookFilter)?.title ?? "전체 책"}
+                    {activeFilter == null ? "전체 책" : noteBooks.find((b) => b.id === activeFilter)?.title ?? "전체 책"}
                   </span>
                   <span aria-hidden className="text-[10px]">▾</span>
                 </button>
@@ -395,7 +409,8 @@ function CommunityPageInner() {
               {filteredNotes.length === 0 && (
                 <p className="py-10 text-center text-sm text-gray-400">이 책으로 남긴 기록이 없어요</p>
               )}
-              <div className="mt-3 grid grid-cols-2 gap-3">
+              {/* 아래 여백: 오른쪽 아래 + 버튼이 마지막 카드(휴지통)를 가리지 않게. .pb-24는 앱에서 0으로 덮이므로 임의값 사용 */}
+              <div className="mt-3 grid grid-cols-2 gap-3 pb-[6.5rem]">
                 {filteredNotes.map((n, i) => (
                   <BookNoteCard
                     key={n.id}

@@ -4,7 +4,8 @@
  * 북메이트 공용 시트/팝업 (북메이트.svg 시안)
  * - BottomSheet: 아래에서 올라오는 흰 시트(오른쪽 위 X)
  * - ConfirmDialog: 가운데 흰 팝업(제목·설명·취소/확인 알약 버튼)
- * - InviteSheet: 친구 초대하기(카카오톡 공유 / 링크 복사)
+ * - InviteSheet: 친구 초대하기(카카오톡 친구 초대)
+ * - KakaoInviteButton: 카카오톡 친구 초대 버튼(모임 만들기 완료 화면에서도 사용)
  */
 import { useEffect, useState, type ReactNode } from "react";
 import type { MeetingDetail } from "@booktalk/api-client";
@@ -106,7 +107,7 @@ export function ConfirmDialog({
 export function YellowCheckIcon() {
   return (
     <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden>
-      <circle cx="14" cy="14" r="12.5" fill="#F6EE96" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="14" cy="14" r="12.5" fill="#F7EF82" stroke="currentColor" strokeWidth="1.5" />
       <path d="M9 14.5 L12.5 18 L19 10.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -126,7 +127,56 @@ export function inviteUrlOf(meeting: Pick<MeetingDetail, "inviteToken">): string
 }
 
 /**
- * 친구 초대하기 시트. 링크를 받은 친구는 바로 참여할 수 있다.
+ * 카카오톡 친구 초대 버튼(+ 실패 안내). 친구 초대 시트와 모임 만들기 완료 화면에서 함께 쓴다.
+ * 12/03 회의: 문구는 "카카오톡 친구 초대", 링크 복사는 제공하지 않는다.
+ */
+export function KakaoInviteButton({
+  meeting,
+  className = "",
+}: {
+  meeting: MeetingDetail;
+  className?: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const url = inviteUrlOf(meeting);
+
+  async function invite() {
+    if (!url || busy) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await shareMeetingToKakao({
+        url,
+        meetingName: meeting.name,
+        bookTitle: meeting.book.title,
+        coverImageUrl: meeting.book.coverImageUrl,
+      });
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "카카오톡 친구 초대에 실패했어요.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!url) return <p className="text-sm text-gray-400">모임 멤버만 친구를 초대할 수 있어요.</p>;
+  return (
+    <div className={className}>
+      <button
+        type="button"
+        onClick={invite}
+        disabled={busy}
+        className="w-full rounded-full border border-ink bg-point py-3 text-sm font-bold text-ink disabled:opacity-50"
+      >
+        카카오톡 친구 초대
+      </button>
+      {message && <p className="mt-3 text-center text-sm text-gray-600">{message}</p>}
+    </div>
+  );
+}
+
+/**
+ * 친구 초대하기 시트. 카카오톡으로 초대받은 친구는 링크로 바로 참여할 수 있다.
  * (시안의 '닉네임으로 찾기·앱 친구'는 친구 기능이 생기면 추가)
  */
 export function InviteSheet({
@@ -138,70 +188,16 @@ export function InviteSheet({
   meeting: MeetingDetail | null;
   onClose: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (open) setMessage(null);
-  }, [open]);
-
-  const url = meeting ? inviteUrlOf(meeting) : null;
-
-  async function shareKakao() {
-    if (!meeting || !url || busy) return;
-    setBusy(true);
-    setMessage(null);
-    try {
-      await shareMeetingToKakao({
-        url,
-        meetingName: meeting.name,
-        bookTitle: meeting.book.title,
-        coverImageUrl: meeting.book.coverImageUrl,
-      });
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : "카카오톡 공유에 실패했어요.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function copyLink() {
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setMessage("초대 링크를 복사했어요.");
-    } catch {
-      // 클립보드 권한이 없으면(일부 WebView) 직접 복사할 수 있게 보여준다
-      window.prompt("아래 링크를 복사해 친구에게 보내주세요.", url);
-    }
-  }
-
   return (
     <BottomSheet open={open} onClose={onClose}>
       <h2 className="text-2xl font-bold text-gray-900">친구 초대하기</h2>
-      <p className="mt-2 text-sm text-gray-500">링크를 받은 친구는 바로 참여할 수 있어요</p>
-      {url ? (
-        <div className="mt-5 flex gap-2.5">
-          <button
-            type="button"
-            onClick={shareKakao}
-            disabled={busy}
-            className="flex-1 rounded-full border border-ink bg-point py-3 text-sm font-bold text-ink disabled:opacity-50"
-          >
-            카카오톡 공유
-          </button>
-          <button
-            type="button"
-            onClick={copyLink}
-            className="flex-1 rounded-full border border-ink bg-white py-3 text-sm font-bold text-ink"
-          >
-            링크 복사
-          </button>
-        </div>
+      <p className="mt-2 text-sm text-gray-500">카카오톡으로 초대받은 친구는 바로 참여할 수 있어요</p>
+      {meeting ? (
+        // 시트를 열 때마다 안내 문구가 초기화되도록 key로 다시 마운트
+        <KakaoInviteButton key={String(open)} meeting={meeting} className="mt-5" />
       ) : (
         <p className="mt-5 text-sm text-gray-400">모임 멤버만 친구를 초대할 수 있어요.</p>
       )}
-      {message && <p className="mt-3 text-center text-sm text-gray-600">{message}</p>}
     </BottomSheet>
   );
 }

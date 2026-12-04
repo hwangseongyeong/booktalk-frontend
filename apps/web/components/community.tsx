@@ -10,7 +10,7 @@ import { READING_MODE_LABEL } from "../lib/meetings";
 
 const MODE_BADGE: Record<ReadingMode, string> = {
   TOGETHER: "border border-ink bg-white text-ink", // 12/01 요청: 화이트 + 검정 테두리
-  SOLO: "bg-amber-100 text-amber-700",
+  SOLO: "border border-ink bg-point text-ink", // 노랑은 홈과 같은 point 토큰으로 통일
 };
 
 export function ReadingModeBadge({

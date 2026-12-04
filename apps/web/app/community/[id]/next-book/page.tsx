@@ -80,6 +80,7 @@ export default function NextBookPage() {
 
   function pickManual() {
     if (!manualTitle.trim()) return;
+    setSubmitError(null);
     setPicked({
       id: null,
       source: "LOCAL",
@@ -108,9 +109,14 @@ export default function NextBookPage() {
           coverImageUrl: picked.coverImageUrl ?? undefined,
         });
         bookId = registered.id;
+        // 다음 단계가 실패해 다시 누를 때 같은 책을 또 등록하지 않도록 id를 기억한다
+        const id = bookId;
+        setPicked((p) => (p ? { ...p, id } : p));
       }
       await apiClient.setMeetingNextBook(meetingId, bookId);
-      router.replace(`/community/${meetingId}/chat`);
+      // 채팅에서 push로 왔으므로 뒤로 가면 채팅방(구분선은 실시간으로 도착). 바로 들어온 경우만 replace
+      if (window.history.length > 1) router.back();
+      else router.replace(`/community/${meetingId}/chat`);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "다음 책을 정하지 못했어요.");
       setSubmitting(false);
@@ -227,7 +233,10 @@ export default function NextBookPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setPicked(item)}
+                  onClick={() => {
+                    setSubmitError(null);
+                    setPicked(item);
+                  }}
                   disabled={isCurrent}
                   className="shrink-0 rounded-full border border-ink px-3.5 py-2 text-xs font-bold text-ink transition-colors hover:bg-gray-50 disabled:border-gray-300 disabled:text-gray-400"
                 >

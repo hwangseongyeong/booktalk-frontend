@@ -5,8 +5,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { apiClient, type AuthUser } from "@booktalk/api-client";
 import { useRequireAuth } from "../../lib/useRequireAuth";
 import { BottomNav } from "../../components/bottom-nav";
-import { Avatar, PillButton } from "../../components/ui";
-import { ChevronRightIcon } from "../../components/icons";
+import { Avatar, PillButton, TextField } from "../../components/ui";
+import { ChevronRightIcon, PencilIcon } from "../../components/icons";
 
 /**
  * 스토어 평가 페이지. 출시 전이라 비워 두고, 누르면 '출시 후' 안내만 한다.
@@ -32,6 +32,7 @@ export default function MyPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [savingNotif, setSavingNotif] = useState(false);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  const [editingNickname, setEditingNickname] = useState(false);
 
   useEffect(() => {
     if (!ready) return;
@@ -96,8 +97,17 @@ export default function MyPage() {
             size={64}
             border="none"
           />
-          <div className="min-w-0">
-            <p className="truncate text-lg font-bold text-ink">{profile.nickname}</p>
+          <div className="min-w-0 flex-1">
+            {/* 이름 바꾸기: 이름 옆 연필 → 시트에서 수정(PATCH /users/me) */}
+            <button
+              type="button"
+              onClick={() => setEditingNickname(true)}
+              aria-label="이름 바꾸기"
+              className="flex max-w-full items-center gap-1.5 text-left"
+            >
+              <span className="truncate text-lg font-bold text-ink">{profile.nickname}</span>
+              <PencilIcon size={16} className="shrink-0 text-ink-soft" />
+            </button>
             {profile.email && <p className="truncate text-sm text-muted">{profile.email}</p>}
           </div>
         </section>
@@ -133,6 +143,16 @@ export default function MyPage() {
       </ul>
 
       {confirmWithdraw && <WithdrawDialog onClose={() => setConfirmWithdraw(false)} />}
+      {editingNickname && profile && (
+        <NicknameDialog
+          current={profile.nickname}
+          onClose={() => setEditingNickname(false)}
+          onSaved={(updated) => {
+            setProfile(updated);
+            setEditingNickname(false);
+          }}
+        />
+      )}
 
       <BottomNav />
     </main>
@@ -204,13 +224,13 @@ function Switch({
       aria-label={`${label} ${checked ? "켬" : "끔"}`}
       disabled={disabled}
       onClick={onChange}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${
-        checked ? "bg-point" : "bg-neutral-200"
+      className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors disabled:opacity-60 ${
+        checked ? "border-ink bg-point" : "border-neutral-200 bg-neutral-200"
       }`}
     >
       <span
         className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${
-          checked ? "left-[22px]" : "left-0.5"
+          checked ? "left-[20px]" : "left-0.5"
         }`}
       />
     </button>
@@ -226,13 +246,90 @@ function Stars() {
           <path
             d="M12 2.8l2.8 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17.1 6.4 20l1.1-6.2L2.9 9.4l6.3-.9z"
             fill="currentColor"
-            stroke="#E5D85C"
+            stroke="#111111"
             strokeWidth={1}
             strokeLinejoin="round"
           />
         </svg>
       ))}
     </span>
+  );
+}
+
+const NICK_MIN = 2;
+const NICK_MAX = 12;
+
+/** 이름(닉네임) 바꾸기 시트. 규칙은 온보딩 닉네임과 같다(2~12자). */
+function NicknameDialog({
+  current,
+  onClose,
+  onSaved,
+}: {
+  current: string;
+  onClose: () => void;
+  onSaved: (profile: AuthUser) => void;
+}) {
+  const [nickname, setNickname] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const trimmed = nickname.trim();
+  const tooLong = trimmed.length > NICK_MAX;
+  const valid = trimmed.length >= NICK_MIN && !tooLong && trimmed !== current;
+
+  async function handleSave() {
+    if (!valid || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(await apiClient.updateMyProfile({ nickname: trimmed }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "이름을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="nickname-title"
+        className="w-full max-w-md rounded-t-2xl bg-white p-6 sm:rounded-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="nickname-title" className="text-lg font-bold text-ink">
+          이름 바꾸기
+        </h2>
+        <form
+          className="mt-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSave();
+          }}
+        >
+          <TextField
+            label="이름"
+            hideLabel
+            autoFocus
+            value={nickname}
+            onChange={(e) => setNickname(e.target.value)}
+            maxLength={NICK_MAX + 4}
+            placeholder="이름을 입력해 주세요"
+            hint={`${trimmed.length}/${NICK_MAX}자`}
+            error={tooLong ? `${NICK_MAX}자 이하로 입력해주세요` : error}
+          />
+          <div className="mt-6 flex gap-3">
+            <PillButton type="button" variant="ghost" onClick={onClose} disabled={busy} className="border border-neutral-300">
+              취소
+            </PillButton>
+            <PillButton type="submit" variant="point" disabled={!valid || busy}>
+              {busy ? "저장 중..." : "저장"}
+            </PillButton>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
 

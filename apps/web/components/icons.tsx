@@ -201,7 +201,7 @@ export function CameraSparkleIcon({ size = 40, ...props }: IconProps) {
         <line x1="32.5" y1="7.5" x2="35.5" y2="5.5" />
         <line x1="33.5" y1="10.5" x2="36.5" y2="10.5" />
       </g>
-      <rect x="28" y="15" width="3.5" height="2.4" rx="0.8" fill="#F6E05E" stroke="currentColor" strokeWidth={1} />
+      <rect x="28" y="15" width="3.5" height="2.4" rx="0.8" className="fill-point" stroke="currentColor" strokeWidth={1} />
     </svg>
   );
 }

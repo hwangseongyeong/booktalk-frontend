@@ -509,7 +509,16 @@ export default function MeetingChatPage() {
       setInput("");
       setShowEmoji(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "메시지 전송에 실패했어요.");
+      // 전송 실패로 대화 목록 전체를 에러 화면으로 바꾸지 않는다(입력 내용 유지).
+      window.alert(err instanceof Error ? err.message : "메시지 전송에 실패했어요.");
+      // 그 사이 모임이 끝났을 수 있으니 헤더를 다시 불러와 입력창 잠금을 반영한다
+      apiClient.getMeeting(meetingId).then(
+        (m) => {
+          setDetail(m);
+          setHeader((h) => (h ? { ...h, closed: m.status === "CLOSED", closedAt: m.closedAt ?? null } : h));
+        },
+        () => {},
+      );
     } finally {
       setSending(false);
     }
@@ -595,7 +604,7 @@ export default function MeetingChatPage() {
             {!header
               ? "참여자 대화방"
               : header.closed
-                ? `${header.memberCount}명이 함께 읽었어요 · ${formatDot(header.closedAt)} 종료`
+                ? `${header.memberCount}명이 함께 읽었어요${header.closedAt ? ` · ${formatDot(header.closedAt)} 종료` : ""}`
                 : `${header.memberCount}명 참여중`}
           </p>
         </Link>

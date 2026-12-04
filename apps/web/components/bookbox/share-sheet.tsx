@@ -1,17 +1,16 @@
 "use client";
 
 /**
- * 북박스 공유 바텀시트 — "공유할 템플릿을 골라주세요".
- * 템플릿 카드를 좌우로 넘겨 고르고, 인스타 스토리 / 이미지 저장 / 링크 복사로 내보낸다.
+ * 북박스 책장 공유 바텀시트.
+ * 쌓기 방식(가로 쌓기 · 세로 쌓기 · 펼치기)을 고르면 미리보기 · 공유 이미지에 그대로 반영되고,
+ * 인스타 스토리 / 카카오톡 / 이미지 저장 / 링크 복사로 내보낸다.
+ * 리딩 데이터는 나만 보는 화면이라 공유 대상이 아니다(12/03 회의: 공유는 책장만).
  */
 import { useEffect, useRef, useState } from "react";
-import {
-  availableTemplates,
-  canvasToFile,
-  renderTemplate,
-  type TemplateData,
-  type TemplateKind,
-} from "./share-image";
+import { apiClient, resolveAssetUrl } from "@booktalk/api-client";
+import { isKakaoShareConfigured, shareBookshelfToKakao } from "../../lib/kakao";
+import type { ViewMode } from "./shelf";
+import { canvasToFile, renderShelfImage, type TemplateData } from "./share-image";
 
 function InstagramIcon() {
   return (
@@ -43,6 +42,16 @@ function LinkIcon() {
     </svg>
   );
 }
+function KakaoIcon() {
+  return (
+    <svg width={22} height={22} viewBox="0 0 24 24" aria-hidden>
+      <path
+        fill="currentColor"
+        d="M12 4C7.03 4 3 7.13 3 10.98c0 2.48 1.67 4.65 4.18 5.89l-.85 3.12c-.08.29.25.52.5.35l3.72-2.47c.47.05.95.08 1.45.08 4.97 0 9-3.13 9-6.97S16.97 4 12 4Z"
+      />
+    </svg>
+  );
+}
 function CloseIcon() {
   return (
     <svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -62,46 +71,45 @@ function downloadFile(file: File) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const MODES: { value: ViewMode; label: string }[] = [
+  { value: "가로", label: "가로쌓기" },
+  { value: "세로", label: "세로쌓기" },
+  { value: "펼치기", label: "펼치기" },
+];
+
 export function ShareSheet({
   data,
-  initial = "shelf",
+  initialMode = "가로",
   onClose,
 }: {
   data: TemplateData;
-  /** 처음 보여줄 템플릿(책장 탭 → 나의 책장) */
-  initial?: TemplateKind;
+  /** 처음 고를 쌓기 방식(책장 화면에서 보던 방식) */
+  initialMode?: ViewMode;
   onClose: () => void;
 }) {
-  const kinds = availableTemplates(data);
-  const [previews, setPreviews] = useState<Partial<Record<TemplateKind, string>>>({});
-  const [index, setIndex] = useState(Math.max(0, kinds.indexOf(initial)));
+  const [mode, setMode] = useState<ViewMode>(initialMode);
+  const [previews, setPreviews] = useState<Partial<Record<ViewMode, string>>>({});
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const scroller = useRef<HTMLDivElement>(null);
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  // 카카오 공유용으로 올린 이미지 주소(같은 방식은 다시 올리지 않는다)
+  const kakaoUrls = useRef<Partial<Record<ViewMode, string>>>({});
+  const msgTimer = useRef<ReturnType<typeof setTimeout>>();
 
-  // 템플릿 미리보기 생성
+  // 고른 쌓기 방식의 미리보기 생성(한 번 만든 건 기억)
   useEffect(() => {
+    if (previews[mode]) return;
     let cancelled = false;
-    (async () => {
-      for (const kind of kinds) {
-        const canvas = await renderTemplate(kind, data);
-        if (cancelled) return;
-        setPreviews((p) => ({ ...p, [kind]: canvas.toDataURL("image/png") }));
-      }
-    })();
+    renderShelfImage(data, mode, "story")
+      .then((canvas) => {
+        if (!cancelled) setPreviews((p) => ({ ...p, [mode]: canvas.toDataURL("image/png") }));
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
     // data는 시트가 열릴 때 한 번 고정된다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // 처음 템플릿 위치로 스크롤
-  useEffect(() => {
-    const el = scroller.current;
-    if (el && index > 0) el.scrollLeft = index * el.clientWidth;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [mode]);
 
   // ESC로 닫기
   useEffect(() => {
@@ -110,24 +118,26 @@ export function ShareSheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  function flash(text: string) {
-    setMsg(text);
-    setTimeout(() => setMsg(null), 2200);
+  useEffect(() => () => clearTimeout(msgTimer.current), []);
+
+  function flash(text: string, error = false) {
+    clearTimeout(msgTimer.current);
+    setMsg({ text, error });
+    msgTimer.current = setTimeout(() => setMsg(null), 2400);
   }
 
-  async function currentFile() {
-    const kind = kinds[index];
-    const canvas = await renderTemplate(kind, data);
-    return canvasToFile(canvas, `text42-${kind}.png`);
+  async function storyFile() {
+    const canvas = await renderShelfImage(data, mode, "story");
+    return canvasToFile(canvas, `text42-bookshelf.png`);
   }
 
   async function handleInstagram() {
     setBusy(true);
     try {
-      const file = await currentFile();
+      const file = await storyFile();
       if (navigator.canShare?.({ files: [file] })) {
         // 모바일 공유 시트에서 인스타그램 → 스토리를 고를 수 있다
-        await navigator.share({ files: [file], title: "북박스" });
+        await navigator.share({ files: [file], title: "나의 책장" });
       } else {
         downloadFile(file);
         flash("이미지를 저장했어요. 인스타그램 스토리에 올려주세요.");
@@ -139,13 +149,39 @@ export function ShareSheet({
     }
   }
 
+  async function handleKakao() {
+    setBusy(true);
+    try {
+      // 카카오 카드는 세로로 긴 이미지를 잘라 보여 주므로 정사각형으로 따로 그려 올린다.
+      let imageUrl = kakaoUrls.current[mode];
+      if (!imageUrl) {
+        const canvas = await renderShelfImage(data, mode, "square");
+        const file = await canvasToFile(canvas, "text42-bookshelf.jpg", "image/jpeg");
+        const { url } = await apiClient.uploadImage(file);
+        imageUrl = resolveAssetUrl(url) ?? undefined;
+        if (!imageUrl) throw new Error("이미지를 올리지 못했어요.");
+        kakaoUrls.current[mode] = imageUrl;
+      }
+      await shareBookshelfToKakao({
+        imageUrl,
+        title: `${data.nickname}님의 책장`,
+        description: `${data.periodLabel} · 책 ${data.books.length}권`,
+        url: "https://text42.app",
+      });
+    } catch (e) {
+      flash(e instanceof Error && e.message ? e.message : "카카오톡으로 공유하지 못했어요.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleSave() {
     setBusy(true);
     try {
-      downloadFile(await currentFile());
+      downloadFile(await storyFile());
       flash("이미지를 저장했어요.");
     } catch {
-      flash("이미지를 저장하지 못했어요.");
+      flash("이미지를 저장하지 못했어요.", true);
     } finally {
       setBusy(false);
     }
@@ -156,60 +192,66 @@ export function ShareSheet({
       await navigator.clipboard.writeText(window.location.href);
       flash("링크를 복사했어요.");
     } catch {
-      flash("링크를 복사하지 못했어요.");
+      flash("링크를 복사하지 못했어요.", true);
     }
   }
 
   const actions = [
     { label: "인스타 스토리", icon: <InstagramIcon />, onClick: handleInstagram, primary: true },
+    ...(isKakaoShareConfigured()
+      ? [{ label: "카카오톡", icon: <KakaoIcon />, onClick: handleKakao, primary: false }]
+      : []),
     { label: "이미지 저장", icon: <DownloadIcon />, onClick: handleSave, primary: false },
     { label: "링크 복사", icon: <LinkIcon />, onClick: handleCopyLink, primary: false },
   ];
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center" role="dialog" aria-modal aria-label="공유할 템플릿 고르기">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center" role="dialog" aria-modal aria-label="책장 공유하기">
       <button type="button" aria-label="닫기" onClick={onClose} className="absolute inset-0 bg-black/60" />
       <div className="relative w-full max-w-md rounded-t-[28px] bg-paper-pure pb-8 pt-7">
         <div className="flex items-center justify-between px-6">
-          <h2 className="text-lg font-bold text-ink">공유할 템플릿을 골라주세요</h2>
+          <h2 className="text-lg font-bold text-ink">책장 공유하기</h2>
           <button type="button" onClick={onClose} aria-label="닫기" className="text-ink">
             <CloseIcon />
           </button>
         </div>
 
-        {/* 템플릿 캐러셀 */}
-        <div
-          ref={scroller}
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            setIndex(Math.round(el.scrollLeft / el.clientWidth));
-          }}
-          className="mt-6 flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {kinds.map((kind) => (
-            <div key={kind} className="flex w-full shrink-0 snap-center justify-center">
-              <div className="aspect-[9/16] w-[180px] overflow-hidden rounded-[12px] border border-ink bg-paper-pure">
-                {previews[kind] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={previews[kind]} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <div className="h-full w-full animate-pulse bg-fill" />
-                )}
-              </div>
-            </div>
-          ))}
+        {/* 쌓기 방식 고르기 — 고른 방식이 공유 이미지에 그대로 들어간다 */}
+        <div className="mt-4 flex justify-center">
+          <div role="radiogroup" aria-label="쌓기 방식" className="inline-flex rounded-full bg-[#ECECEC] p-0.5">
+            {MODES.map((o) => {
+              const active = o.value === mode;
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setMode(o.value)}
+                  className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                    active ? "bg-paper-pure text-ink shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-ink-soft"
+                  }`}
+                >
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* 페이지 점 */}
-        {kinds.length > 1 && (
-          <div className="mt-4 flex justify-center gap-1.5">
-            {kinds.map((kind, i) => (
-              <span key={kind} className={`h-1.5 rounded-full ${i === index ? "w-5 bg-ink" : "w-1.5 bg-fill-strong"}`} />
-            ))}
+        {/* 미리보기 */}
+        <div className="mt-5 flex justify-center">
+          <div className="aspect-[9/16] w-[180px] overflow-hidden rounded-[12px] border border-ink bg-paper-pure">
+            {previews[mode] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={previews[mode]} alt="공유 이미지 미리보기" className="h-full w-full object-cover" />
+            ) : (
+              <div className="h-full w-full animate-pulse bg-fill" />
+            )}
           </div>
-        )}
+        </div>
 
-        <div className="mt-6 flex justify-center gap-8">
+        <div className="mt-6 flex justify-center gap-6">
           {actions.map((a) => (
             <button
               key={a.label}
@@ -230,7 +272,11 @@ export function ShareSheet({
           ))}
         </div>
 
-        {msg && <p className="mt-4 text-center text-xs font-medium text-emerald-600">{msg}</p>}
+        {msg && (
+          <p className={`mt-4 px-6 text-center text-xs font-medium ${msg.error ? "text-red-500" : "text-emerald-600"}`}>
+            {msg.text}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -78,8 +78,10 @@ export default function ReviewPage() {
         genres: [],
         readAmount,
       });
-      // 수정 후 북로그(완독책)로 돌아간다.
-      router.push("/shelf");
+      // 수정 후 북로그 완독 탭으로 돌아간다. 북로그에서 들어왔으면 뒤로 가기(탭·보기 그대로),
+      // 바로 열린 경우엔 완독 탭 주소로 바꾼다.
+      if (window.history.length > 1) router.back();
+      else router.replace("/shelf?tab=completed");
     } catch (e) {
       setError(e instanceof Error ? e.message : "리뷰 수정에 실패했어요.");
       setSubmitting(false);
@@ -117,7 +119,7 @@ export default function ReviewPage() {
         <div className="mt-8 flex flex-col items-center gap-4 py-16 text-center">
           <p className="text-sm text-gray-500">{error}</p>
           <button
-            onClick={() => router.push("/shelf")}
+            onClick={() => router.push("/shelf?tab=completed")}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm hover:bg-gray-50"
           >
             북로그로
@@ -167,7 +169,7 @@ export default function ReviewPage() {
                   onClick={() => setReadAmount(value)}
                   className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
                     readAmount === value
-                      ? "border-gray-400 bg-point text-gray-900"
+                      ? "border-ink bg-point text-gray-900"
                       : "border-gray-300 text-gray-500 hover:bg-gray-50"
                   }`}
                 >
@@ -187,7 +189,7 @@ export default function ReviewPage() {
                   aria-label={`별점 ${n}점`}
                   onClick={() => setRating((prev) => (prev === n ? 0 : n))}
                   className={`text-2xl leading-none transition-colors ${
-                    n <= rating ? "text-yellow-400" : "text-gray-300"
+                    n <= rating ? "text-point [-webkit-text-stroke:1px_#111111]" : "text-gray-300"
                   }`}
                 >
                   {n <= rating ? "★" : "☆"}

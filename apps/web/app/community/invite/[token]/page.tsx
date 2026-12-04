@@ -97,7 +97,7 @@ export default function MeetingInvitePage() {
             {meeting.joined ? (
               <button
                 onClick={() => router.replace(`/community/${meeting.id}`)}
-                className="w-full rounded-full bg-[#F7EF82] py-3.5 text-[15px] font-bold text-gray-900 transition-[filter] hover:brightness-95"
+                className="w-full rounded-full bg-point py-3.5 text-[15px] font-bold text-gray-900 transition-[filter] hover:brightness-95"
               >
                 이미 참여 중 · 모임으로 이동
               </button>
@@ -109,7 +109,7 @@ export default function MeetingInvitePage() {
               <button
                 onClick={handleJoin}
                 disabled={joining || !canJoin}
-                className="w-full rounded-full bg-[#F7EF82] py-3.5 text-[15px] font-bold text-gray-900 transition-[filter] hover:brightness-95 disabled:opacity-40"
+                className="w-full rounded-full bg-point py-3.5 text-[15px] font-bold text-gray-900 transition-[filter] hover:brightness-95 disabled:opacity-40"
               >
                 {joining ? "참여하는 중..." : "참여하기"}
               </button>

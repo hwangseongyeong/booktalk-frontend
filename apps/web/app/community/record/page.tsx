@@ -28,11 +28,19 @@ function RecordWriteInner() {
   const imageFromQuery = searchParams.get("image"); // 카메라에서 업로드 후 돌아올 때 전달됨
   const bookIdFromQuery = Number(searchParams.get("bookId")) || null; // 홈 '기록하기'에서 책을 지정해 들어올 때
   const noBookFromQuery = searchParams.get("bookId") === "none"; // 카메라에서 '책 없이'를 고른 경우
+  // 혼자 북톡 상세의 '수정'으로 들어온 경우 수정할 기록 id(없으면 새 기록 작성)
+  const editId = Number(searchParams.get("edit")) || null;
+  // 수정 중 임시 저장은 새 글 임시 저장과 섞이지 않게 키를 나눈다
+  const draftKey = editId ? `${DRAFT_KEY}:edit:${editId}` : DRAFT_KEY;
 
   const [content, setContent] = useState("");
   const [bookId, setBookId] = useState<number | "">("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [books, setBooks] = useState<ReadingRecord[]>([]);
+  // 수정 모드: 원래 사진(삭제 여부 판단용)과 연결된 책 제목(수정 중에는 책은 바꾸지 않고 보여주기만)
+  const [originalImageUrl, setOriginalImageUrl] = useState<string | null>(null);
+  const [editBookTitle, setEditBookTitle] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const [hydrated, setHydrated] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -40,8 +48,9 @@ function RecordWriteInner() {
 
   const imageSrc = resolveAssetUrl(imageUrl);
 
-  // 작성 중이던 임시 글 복원 + 카메라에서 돌아온 사진 반영
+  // 작성 중이던 임시 글 복원 + 카메라에서 돌아온 사진 반영(새 기록 작성 시)
   useEffect(() => {
+    if (editId) return; // 수정 모드는 아래에서 기존 기록을 불러와 채운다
     try {
       const raw = sessionStorage.getItem(DRAFT_KEY);
       if (raw) {
@@ -61,19 +70,50 @@ function RecordWriteInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 수정 모드: 기존 기록을 불러와 채운다. 카메라에 다녀온 경우엔 임시 저장 + 새 사진을 우선한다.
+  useEffect(() => {
+    if (!ready || !editId) return;
+    let cancelled = false;
+    apiClient
+      .getBookNote(editId)
+      .then((n) => {
+        if (cancelled) return;
+        let draft: { content?: string; imageUrl?: string | null } | null = null;
+        try {
+          const raw = sessionStorage.getItem(draftKey);
+          if (raw) draft = JSON.parse(raw);
+        } catch {
+          /* 손상된 임시 저장은 무시 */
+        }
+        setOriginalImageUrl(n.imageUrl);
+        setEditBookTitle(n.book?.title ?? null);
+        setContent(draft ? draft.content ?? "" : n.content ?? "");
+        setImageUrl(imageFromQuery ?? (draft ? draft.imageUrl ?? null : n.imageUrl));
+        setHydrated(true);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // 진입 시 1회만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, editId]);
+
   // 변경 사항을 임시 저장(카메라 왕복 중 유실 방지)
   useEffect(() => {
     if (!hydrated) return;
     try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ content, bookId, imageUrl }));
+      sessionStorage.setItem(draftKey, JSON.stringify({ content, bookId, imageUrl }));
     } catch {
       /* 저장 실패는 무시 */
     }
-  }, [hydrated, content, bookId, imageUrl]);
+  }, [hydrated, draftKey, content, bookId, imageUrl]);
 
   // 기록에 연결할 수 있는 책 후보 — 내가 읽고 있는 책만
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || editId) return; // 수정 모드에서는 책을 바꾸지 않는다
     let cancelled = false;
     apiClient
       .getMyReadingRecords()
@@ -95,25 +135,30 @@ function RecordWriteInner() {
     return () => {
       cancelled = true;
     };
-  }, [ready]);
+  }, [ready, editId]);
 
   if (!ready) return null;
 
-  const canSubmit = (content.trim().length > 0 || !!imageUrl) && !submitting;
+  const canSubmit = (content.trim().length > 0 || !!imageUrl) && !submitting && (!editId || hydrated);
 
   // 사진 추가/변경 — 현재 작성 내용을 저장하고 카메라로 이동
   function goToCamera() {
     try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ content, bookId, imageUrl }));
+      sessionStorage.setItem(draftKey, JSON.stringify({ content, bookId, imageUrl }));
     } catch {
       /* 저장 실패는 무시 */
+    }
+    if (editId) {
+      // 수정 모드: 카메라 ↔ 수정 화면을 replace로 오가 뒤로가기 스택을 [상세 → 수정]으로 유지
+      router.replace(`/community/camera?edit=${editId}`);
+      return;
     }
     router.push("/community/camera");
   }
 
   function clearDraft() {
     try {
-      sessionStorage.removeItem(DRAFT_KEY);
+      sessionStorage.removeItem(draftKey);
     } catch {
       /* 무시 */
     }
@@ -122,7 +167,17 @@ function RecordWriteInner() {
   // 작성 취소 — 임시 글 버리고 목록으로
   function handleClose() {
     clearDraft();
+    if (editId) {
+      backToDetail();
+      return;
+    }
     router.push("/community?tab=solo");
+  }
+
+  // 수정 모드 종료 → 상세로(상세에서 push로 들어왔으므로 back. 직접 진입이면 상세로 replace)
+  function backToDetail() {
+    if (typeof window !== "undefined" && window.history.length > 1) router.back();
+    else router.replace(`/community/notes/${editId}`);
   }
 
   async function handleSubmit() {
@@ -130,6 +185,16 @@ function RecordWriteInner() {
     setSubmitting(true);
     setError(null);
     try {
+      if (editId) {
+        await apiClient.updateBookNote(editId, {
+          content: content.trim(), // 빈 문자열이면 글 삭제
+          imageUrl: imageUrl && imageUrl !== originalImageUrl ? imageUrl : undefined,
+          removeImage: !imageUrl && !!originalImageUrl ? true : undefined,
+        });
+        clearDraft();
+        backToDetail();
+        return;
+      }
       await apiClient.createBookNote({
         content: content.trim() || undefined,
         imageUrl: imageUrl ?? undefined,
@@ -150,7 +215,7 @@ function RecordWriteInner() {
         <button onClick={handleClose} aria-label="닫기" className="text-2xl text-gray-900">
           ‹
         </button>
-        <h1 className="text-base font-bold text-gray-900">기록 남기기</h1>
+        <h1 className="text-base font-bold text-gray-900">{editId ? "기록 수정" : "기록 남기기"}</h1>
         <button
           onClick={handleSubmit}
           disabled={!canSubmit}
@@ -160,7 +225,15 @@ function RecordWriteInner() {
         </button>
       </header>
 
+      {editId && loadFailed ? (
+        <p className="py-20 text-center text-sm text-gray-400">기록을 불러오지 못했어요.</p>
+      ) : editId && !hydrated ? (
+        <p className="py-20 text-center text-sm text-gray-400">불러오는 중...</p>
+      ) : (
       <div className="flex flex-1 flex-col gap-5 px-5 pb-8 pt-2">
+        {/* 수정 모드: 연결된 책은 보여주기만 */}
+        {editId && editBookTitle && <p className="text-lg font-bold text-gray-900">{editBookTitle}</p>}
+
         {/* 사진 (선택) */}
         {imageSrc ? (
           <div className="flex flex-col gap-2">
@@ -232,11 +305,12 @@ function RecordWriteInner() {
         <button
           onClick={handleSubmit}
           disabled={!canSubmit}
-          className="flex items-center justify-center rounded-full bg-[#F7EF82] py-3.5 text-[15px] font-bold text-gray-900 transition-colors hover:brightness-95 disabled:opacity-40"
+          className="flex items-center justify-center rounded-full bg-point py-3.5 text-[15px] font-bold text-gray-900 transition-colors hover:brightness-95 disabled:opacity-40"
         >
-          {submitting ? "저장 중..." : "기록 남기기"}
+          {submitting ? "저장 중..." : editId ? "수정 완료" : "기록 남기기"}
         </button>
       </div>
+      )}
     </main>
   );
 }

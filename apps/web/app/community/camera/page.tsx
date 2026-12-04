@@ -26,6 +26,8 @@ function CameraCaptureInner() {
   const ready = useRequireAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  // 혼자 북톡 '수정'에서 사진을 바꾸러 온 경우의 기록 id. 이때는 책 선택 없이 사진만 찍어 수정 화면으로 돌아간다.
+  const editId = Number(searchParams.get("edit")) || null;
   // 어디에 남길지(책). 읽는 중인 책에서 고른다. null = 책 없이
   const [books, setBooks] = useState<Book[]>([]);
   const [bookId, setBookId] = useState<number | null>(() => {
@@ -175,7 +177,7 @@ function CameraCaptureInner() {
 
   // [사용하기] → 읽는 책이 있으면 '어디에 남길까요?'를 먼저 묻는다
   function onUse() {
-    if (books.length > 0) {
+    if (!editId && books.length > 0) {
       setSheetMore(false);
       setSheetOpen(true);
     } else {
@@ -193,6 +195,11 @@ function CameraCaptureInner() {
       const { url } = await apiClient.uploadImage(file);
       URL.revokeObjectURL(shot.url);
       // 책 선택을 항상 명시해서 넘긴다(none = 책 없이). 기록 화면의 임시 저장 책이 되살아나지 않게.
+      if (editId) {
+        // 수정 화면으로 복귀(뒤로가기 스택에 카메라가 남지 않게 replace)
+        router.replace(`/community/record?edit=${editId}&image=${encodeURIComponent(url)}`);
+        return;
+      }
       const bookQuery = `&bookId=${bookId ?? "none"}`;
       router.push(`/community/record?image=${encodeURIComponent(url)}${bookQuery}`);
     } catch (e) {
@@ -214,15 +221,26 @@ function CameraCaptureInner() {
     <main className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black text-white">
       {/* 상단 바 */}
       <div className="flex items-center justify-between px-5 pt-5 pb-3">
-        <button onClick={() => router.back()} aria-label="닫기" className="text-2xl">
+        <button
+          onClick={() =>
+            // 수정 화면에서 replace로 왔으므로 닫을 때도 수정 화면으로 replace(작성 중 내용은 임시 저장에 있음)
+            editId ? router.replace(`/community/record?edit=${editId}`) : router.back()
+          }
+          aria-label="닫기"
+          className="text-2xl"
+        >
           ✕
         </button>
-        <button
-          onClick={() => books.length > 0 && (setSheetMore(false), setSheetOpen(true))}
-          className="flex max-w-[60%] items-center gap-1 rounded-full border border-white/40 px-4 py-1.5 text-sm font-bold"
-        >
-          <span className="truncate">{bookLabel}</span> <span aria-hidden className="text-xs">▾</span>
-        </button>
+        {editId ? (
+          <span className="text-sm font-bold">사진 바꾸기</span>
+        ) : (
+          <button
+            onClick={() => books.length > 0 && (setSheetMore(false), setSheetOpen(true))}
+            className="flex max-w-[60%] items-center gap-1 rounded-full border border-white/40 px-4 py-1.5 text-sm font-bold"
+          >
+            <span className="truncate">{bookLabel}</span> <span aria-hidden className="text-xs">▾</span>
+          </button>
+        )}
         <button
           onClick={toggleTorch}
           aria-label="플래시"
@@ -296,7 +314,7 @@ function CameraCaptureInner() {
             <button
               onClick={() => (phase === "captured" ? onUse() : undefined)}
               disabled={phase === "uploading"}
-              className="flex-1 rounded-full bg-[#F7EF82] py-3.5 text-[15px] font-bold text-black disabled:opacity-40"
+              className="flex-1 rounded-full bg-point py-3.5 text-[15px] font-bold text-black disabled:opacity-40"
             >
               {phase === "uploading" ? "업로드 중..." : "사용하기"}
             </button>
@@ -323,16 +341,18 @@ function CameraCaptureInner() {
             </div>
             <div className="mt-5 flex items-center justify-center gap-6 text-sm">
               <span className="rounded-full bg-white px-5 py-1.5 font-bold text-black">사진</span>
-              {/* 글만 남기기 → 기록 남기기 화면 */}
-              <button
-                onClick={() => {
-                  stopStream();
-                  router.push(`/community/record?bookId=${bookId ?? "none"}`);
-                }}
-                className="text-white/60"
-              >
-                글
-              </button>
+              {/* 글만 남기기 → 기록 남기기 화면(수정 중에는 사진만 바꾸므로 숨김) */}
+              {!editId && (
+                <button
+                  onClick={() => {
+                    stopStream();
+                    router.push(`/community/record?bookId=${bookId ?? "none"}`);
+                  }}
+                  className="text-white/60"
+                >
+                  글
+                </button>
+              )}
             </div>
           </>
         )}

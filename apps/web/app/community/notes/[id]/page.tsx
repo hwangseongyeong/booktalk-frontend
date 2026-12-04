@@ -59,6 +59,12 @@ export default function BookNoteDetailPage() {
     }
   }
 
+  // 뒤로 → 혼자 북톡 목록. 목록(/community?tab=solo)에서 들어왔으면 back, 직접 진입이면 목록으로 replace
+  function handleBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) router.back();
+    else router.replace("/community?tab=solo");
+  }
+
   if (!ready) return null;
 
   const imageSrc = resolveAssetUrl(note?.imageUrl);
@@ -67,7 +73,7 @@ export default function BookNoteDetailPage() {
     <main className="mx-auto min-h-screen max-w-md bg-white px-5 pb-24 pt-6">
       <header className="flex items-center justify-between">
         <button
-          onClick={() => router.back()}
+          onClick={handleBack}
           aria-label="뒤로"
           className="flex h-9 w-9 items-center justify-center text-gray-900"
         >
@@ -76,13 +82,23 @@ export default function BookNoteDetailPage() {
           </span>
         </button>
         {note && (
-          <button
-            onClick={handleDelete}
-            disabled={deleting}
-            className="text-sm text-gray-400 transition-colors hover:text-red-500 disabled:opacity-40"
-          >
-            삭제
-          </button>
+          <div className="flex items-center gap-4">
+            {/* 수정: 기록 작성 화면을 수정 모드로 재사용(글 고치기, 사진 교체·삭제) */}
+            <button
+              onClick={() => router.push(`/community/record?edit=${note.id}`)}
+              disabled={deleting}
+              className="text-sm text-gray-500 transition-colors hover:text-gray-900 disabled:opacity-40"
+            >
+              수정
+            </button>
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="text-sm text-gray-400 transition-colors hover:text-red-500 disabled:opacity-40"
+            >
+              삭제
+            </button>
+          </div>
         )}
       </header>
 

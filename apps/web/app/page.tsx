@@ -40,13 +40,16 @@ function reviewText(note: string | null): string {
     .trim();
 }
 
+/** 채운 별: 홈 노랑(point) + 얇은 검정 외곽선(연한 노랑이 회색 카드 위에서 묻히지 않게). */
+const STAR_ON = "text-point [-webkit-text-stroke:0.7px_#111111]";
+
 /** 별점을 항상 5개로 보여주고, 점수만큼 진하게 칠한다. */
 function Stars({ rating }: { rating: number }) {
   const filled = Math.round(rating);
   return (
     <span className="ml-2">
       {[1, 2, 3, 4, 5].map((n) => (
-        <span key={n} className={n <= filled ? "text-yellow-400" : "text-fill-strong"}>
+        <span key={n} className={n <= filled ? STAR_ON : "text-fill-strong"}>
           ★
         </span>
       ))}
@@ -191,17 +194,18 @@ export default function HomePage() {
                     {record.book.author && (
                       <p className="mt-1 truncate text-xs font-medium text-ink-soft">{record.book.author}</p>
                     )}
-                    {/* 표지를 키운 대신 버튼은 작은 알약으로 — 표지 아래쪽에 맞춰 정렬 */}
-                    <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                    {/* 표지를 키운 대신 버튼은 작은 알약으로 — 표지 아래쪽에 맞춰 정렬.
+                        모바일에서도 위아래로 쌓이지 않게 한 줄(nowrap)로 두고, 폭을 나눠 글자·여백을 줄였다. */}
+                    <div className="mt-auto flex gap-1.5 pt-4">
                       <Link
                         href={`/community/record?bookId=${record.book.id}`}
-                        className={`${THIN_PILL} bg-point px-5 py-2`}
+                        className={`${THIN_PILL} min-w-0 flex-1 whitespace-nowrap bg-point px-2 py-2 !text-[13px] sm:flex-none sm:px-5 sm:!text-sm`}
                       >
                         기록하기
                       </Link>
                       <Link
                         href={`/records/${record.id}/complete`}
-                        className={`${THIN_PILL} bg-paper-pure px-5 py-2`}
+                        className={`${THIN_PILL} min-w-0 flex-1 whitespace-nowrap bg-paper-pure px-2 py-2 !text-[13px] sm:flex-none sm:px-5 sm:!text-sm`}
                       >
                         완독하기
                       </Link>

@@ -639,6 +639,10 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
 
+  /** 완독 → 읽는 중으로 되돌리기(실수로 완독한 경우). 완독일만 비우고 리뷰 값은 남는다. */
+  reopenReadingRecord: (id: number) =>
+    request<ReadingRecord>(`/reading-records/${id}/reopen`, { method: "PATCH" }),
+
   /** 독서중 취소 — 독서 기록을 삭제한다(독서중 목록에서 제거) */
   cancelReadingRecord: (id: number) =>
     request<void>(`/reading-records/${id}`, { method: "DELETE" }),
@@ -654,6 +658,20 @@ export const apiClient = {
   createBookNote: (payload: { bookId?: number; imageUrl?: string; content?: string }) =>
     request<BookNote>("/book-notes", {
       method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  /**
+   * 혼자 기록 수정(본인 것만). 보낸 필드만 반영한다.
+   * content: ""이면 글 삭제 / imageUrl: 새 사진으로 교체 / removeImage: true면 사진 삭제 / bookId: 책 변경.
+   * 수정 후에도 사진·글 중 하나는 남아 있어야 한다.
+   */
+  updateBookNote: (
+    id: number,
+    payload: { content?: string; imageUrl?: string; removeImage?: boolean; bookId?: number },
+  ) =>
+    request<BookNote>(`/book-notes/${id}`, {
+      method: "PATCH",
       body: JSON.stringify(payload),
     }),
 

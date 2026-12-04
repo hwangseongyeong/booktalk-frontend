@@ -16,14 +16,14 @@ import {
   ShelfView,
   StackView,
   THEMES,
+  toColorTheme,
   toShelfEntry,
   type ColorTheme,
   type ShelfEntry,
   type ViewMode,
 } from "../../components/bookbox/shelf";
-import { BookSummary, ReadingDataView } from "../../components/bookbox/stats";
+import { ReadingDataView } from "../../components/bookbox/stats";
 import { ShareSheet } from "../../components/bookbox/share-sheet";
-import type { TemplateKind } from "../../components/bookbox/share-image";
 import { HeadlineSheet, renderHeadline, useHeadlineChoice } from "../../components/bookbox/headline-sheet";
 
 type BoxTab = "디자인" | "통계";
@@ -101,10 +101,11 @@ export default function BookBoxPage() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [tab, setTab] = useState<BoxTab>("디자인");
+  // 12/03 회의: 기본은 연간(한 달에 책을 많이 읽지 않으니)
   const [granularity, setGranularity] = useState<Granularity>("연간");
   const [viewMode, setViewMode] = useState<ViewMode>("가로");
   const [colorTheme, setColorTheme] = useState<ColorTheme>("모노톤");
-  const [shareFrom, setShareFrom] = useState<TemplateKind | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [headlineChoice, setHeadlineChoice] = useHeadlineChoice();
   const [editingHeadline, setEditingHeadline] = useState(false);
 
@@ -162,7 +163,8 @@ export default function BookBoxPage() {
 
   if (!ready) return null;
 
-  const theme = THEMES[colorTheme];
+  // '컬러'가 없어졌으므로 모르는 값은 모노톤으로 되돌린다.
+  const theme = THEMES[toColorTheme(colorTheme)];
   const periodLabel = granularity === "연간" ? `${year}년` : `${year}년 ${month}월`;
   const headlineVars = { name: nickname || "나", period: periodLabel, count: books.length };
   const headline = renderHeadline(headlineChoice, headlineVars);
@@ -253,7 +255,7 @@ export default function BookBoxPage() {
         ))}
       </div>
 
-      {/* 기간 이동 + 연간/월간 토글 (양쪽 탭 공통) */}
+      {/* 기간 이동 + 바로 아래 연간/월간 토글 (양쪽 탭 공통, 12/03 회의 배치) */}
       <div className="mt-5 flex items-center gap-3">
         <button type="button" onClick={() => shiftPeriod(-1)} aria-label="이전" className="text-ink">
           <ChevronRightIcon size={20} className="rotate-180" />
@@ -262,23 +264,33 @@ export default function BookBoxPage() {
         <button type="button" onClick={() => shiftPeriod(1)} aria-label="다음" className="text-ink">
           <ChevronRightIcon size={20} />
         </button>
-        <div className="ml-auto">
-          <Segmented
-            label="기간"
-            value={granularity}
-            options={[
-              { value: "연간", label: "연간" },
-              { value: "월간", label: "월간" },
-            ]}
-            onChange={setGranularity}
-          />
-        </div>
+      </div>
+      <div className="mt-2">
+        <Segmented
+          label="기간"
+          value={granularity}
+          options={[
+            { value: "연간", label: "연간" },
+            { value: "월간", label: "월간" },
+          ]}
+          onChange={setGranularity}
+        />
       </div>
 
       {tab === "디자인" ? (
         <>
-          {/* 쌓기/색감 토글 — 한 줄 (좁으면 가로 스크롤) */}
+          {/* 색감(왼쪽) + 쌓기 방식(오른쪽) — 한 줄 (좁으면 가로 스크롤) */}
           <div className="mt-4 flex justify-between gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <Segmented
+              label="색감"
+              value={colorTheme}
+              options={[
+                { value: "모노톤", label: "모노톤" },
+                { value: "파스텔", label: "파스텔" },
+                { value: "실사", label: "실사" },
+              ]}
+              onChange={setColorTheme}
+            />
             <Segmented
               label="쌓기"
               value={viewMode}
@@ -289,23 +301,15 @@ export default function BookBoxPage() {
               ]}
               onChange={setViewMode}
             />
-            <Segmented
-              label="색감"
-              value={colorTheme}
-              options={[
-                { value: "모노톤", label: "모노톤" },
-                { value: "파스텔", label: "파스텔" },
-                { value: "컬러", label: "컬러" },
-                { value: "실사", label: "실사" },
-              ]}
-              onChange={setColorTheme}
-            />
           </div>
 
           {/* 책장 문구 + 문구 바꾸기 (12/01 요청) */}
           {!loading && !loadError && (
             <div className="mt-6 flex items-end justify-between gap-3">
-              <p className="whitespace-pre-line text-xl font-bold leading-snug text-ink">{headline}</p>
+              {/* 영문 닉네임처럼 띄어쓰기 없는 긴 단어는 줄 안에서 끊고, 한글은 어절 단위로 줄바꿈 */}
+              <p className="min-w-0 whitespace-pre-line break-keep text-xl font-bold leading-snug text-ink [overflow-wrap:anywhere]">
+                {headline}
+              </p>
               <button
                 type="button"
                 onClick={() => setEditingHeadline(true)}
@@ -317,33 +321,24 @@ export default function BookBoxPage() {
             </div>
           )}
 
-          {/* 읽은 책 / 고른 단어 / 남긴 리뷰 — 리딩 데이터 탭과 같은 요약 카드 */}
-          {!loading && !loadError && (
-            <div className="mt-4">
-              <BookSummary books={books} />
-            </div>
-          )}
-
           {/* 책장 카드 */}
           <div className="mt-6 flex min-h-[380px] flex-col justify-end px-1 pb-2 pt-5">
             {renderShelf()}
           </div>
 
-          <ShareButton onClick={() => setShareFrom("shelf")} disabled={books.length === 0}>이 책장 공유하기</ShareButton>
+          <ShareButton onClick={() => setSharing(true)} disabled={books.length === 0}>이 책장 공유하기</ShareButton>
         </>
       ) : (
-        <>
-          {renderStatus() ?? (
-            <ReadingDataView
-              granularity={granularity}
-              year={year}
-              month={month}
-              books={books}
-              noteDates={noteDates}
-            />
-          )}
-          <ShareButton onClick={() => setShareFrom("genre")} disabled={books.length === 0}>리딩 데이터 공유하기</ShareButton>
-        </>
+        // 리딩 데이터는 나만 보는 화면이라 공유하기 없음(12/03 회의: 공유는 책장만)
+        renderStatus() ?? (
+          <ReadingDataView
+            granularity={granularity}
+            year={year}
+            month={month}
+            books={books}
+            noteDates={noteDates}
+          />
+        )
       )}
 
       {editingHeadline && (
@@ -358,11 +353,11 @@ export default function BookBoxPage() {
         />
       )}
 
-      {shareFrom && (
+      {sharing && (
         <ShareSheet
-          initial={shareFrom}
-          onClose={() => setShareFrom(null)}
-          data={{ nickname: nickname || "나", periodLabel, books, theme }}
+          initialMode={viewMode}
+          onClose={() => setSharing(false)}
+          data={{ nickname: nickname || "나", periodLabel, headline, books, theme }}
         />
       )}
 

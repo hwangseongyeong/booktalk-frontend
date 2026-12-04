@@ -5,10 +5,17 @@
  * 색감 팔레트·라인 스타일은 북박스 디자인(북박스.svg '색감' 시안) 기준.
  * 디자이너 메모: 색감은 아직 임시 — 확정되면 THEMES 값만 바꾸면 된다.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ReadingRecord } from "@booktalk/api-client";
 
-export type ColorTheme = "모노톤" | "파스텔" | "컬러" | "실사";
+// 12/03 회의: 실사(예스24 책등 사진)가 잘 나와 '컬러'는 없앰. 모노톤 · 파스텔 · 실사만 남긴다.
+export type ColorTheme = "모노톤" | "파스텔" | "실사";
+export const COLOR_THEMES: ColorTheme[] = ["모노톤", "파스텔", "실사"];
+export const DEFAULT_COLOR_THEME: ColorTheme = "모노톤";
+/** 저장값·외부 입력을 색감으로 바꾼다. 없어진 '컬러' 등 모르는 값은 기본(모노톤)으로. */
+export function toColorTheme(value: unknown): ColorTheme {
+  return COLOR_THEMES.includes(value as ColorTheme) ? (value as ColorTheme) : DEFAULT_COLOR_THEME;
+}
 export type ViewMode = "가로" | "세로" | "펼치기";
 
 type Theme = {
@@ -36,11 +43,6 @@ export const THEMES: Record<ColorTheme, Theme> = {
     bookend: SHELF_GRAY.bookend,
     shelf: SHELF_GRAY.shelf,
   },
-  "컬러": {
-    spines: ["#A79ABB", "#E3B0C6", "#716387", "#E7D36D", "#D7AF9A", "#B3DD91", "#BE529E", "#64CCE5"],
-    bookend: SHELF_GRAY.bookend,
-    shelf: SHELF_GRAY.shelf,
-  },
   "실사": {
     spines: ["#E7E7E7", "#BFBFBF", "#D6D6D6", "#FDFDFD", "#C3C3C3"],
     bookend: SHELF_GRAY.bookend,
@@ -62,12 +64,12 @@ export function isRealSpineRatio(ratio: number) {
   return ratio > 0 && ratio <= MAX_SPINE_RATIO;
 }
 /**
- * 실사 책등 크기: 두께는 모든 책 같게, 길이는 그린 책등보다 크게(사진이 잘 보이도록).
- * 사진은 이 상자에 맞춰 늘린다(object-fill). 사진이 없는 책도 같은 크기로 그린다.
+ * 실사 책등 크기: 두께는 모든 책 같게, 길이는 실제 책 비율에 가깝게.
+ * 12/03 회의: 모노톤 · 파스텔도 실사와 같은 크기를 쓴다(예전 그린 책등은 짧아 눌린 느낌) → spineHeight와 같다.
  */
 export const PHOTO_SPINE_WIDTH = SPINE_WIDTH_BASE; // 그린 책등과 같은 두께
 export function photoSpineHeight(title: string) {
-  return Math.round(spineHeight(title) * 1.15); // 196~237
+  return spineHeight(title);
 }
 
 /**
@@ -121,7 +123,7 @@ function useSpineRatio(url: string | null, enabled: boolean): number | null {
   return enabled && url ? ratio : null;
 }
 
-/** 어두운 책등(컬러 팔레트의 진한 보라 등)에는 흰 글자를 쓴다. */
+/** 어두운 책등에는 흰 글자를 쓴다. */
 export function spineTextColor(bg: string) {
   const n = parseInt(bg.slice(1), 16);
   const r = (n >> 16) & 255;
@@ -169,10 +171,20 @@ export function toShelfEntry(record: ReadingRecord): ShelfEntry {
 }
 
 /* ---------- 책등 치수(공유 이미지 생성에서도 같은 값을 쓴다) ---------- */
+/*
+ * 12/03 회의: 모든 색감 · 쌓기 방식에서 실사와 같은 '실제 책 비율'을 쓴다.
+ * 국내 단행본은 대개 높이 205~225mm · 두께 15~25mm(높이:두께 ≈ 9:1)라서,
+ * 두께 24px에 높이 196~237px(약 8~10배)로 잡는다. 예스24 책등 사진은 높이가 모두 400px로 고정이라
+ * 실제 높이(판형)는 알 수 없어, 책마다 조금씩 다르게(제목 해시) 둔다.
+ */
 // 10권 + 북엔드가 모바일 카드 폭(약 320px)에 들어가도록 잡은 폭
 export const SPINE_WIDTH = SPINE_WIDTH_BASE;
 export function spineHeight(title: string) {
-  return 170 + (hashSeed(title) % 4) * 12; // 170~206 (제목이 덜 잘리도록 12/01 키움)
+  return Math.round((170 + (hashSeed(title) % 4) * 12) * 1.15); // 196~237
+}
+/** 눕힌 책(세로 쌓기)의 길이 — 세운 책등과 같은 책이 같은 길이로 보이도록 spineHeight와 같게. */
+export function flatBookLength(title: string) {
+  return spineHeight(title);
 }
 export function spineTitle(title: string, height: number) {
   // 12/01 요청: 예전보다 3글자씩 더 보이게(글자 10px·줄간격 1, 출판사는 아래 가로 한 줄)
@@ -258,11 +270,53 @@ function ShelfBoard({ color }: { color: string }) {
   return <div className="relative z-10 h-2.5 w-full border border-ink" style={{ backgroundColor: color }} />;
 }
 
+/**
+ * 책장(책 + 선반)을 화면 폭에 맞춘다.
+ * 선반은 책 줄의 폭만큼(w-max) 그리고, 책이 많아 화면보다 넓으면 통째로 줄여서
+ * 양 끝 북엔드 · 책이 잘리지 않게 한다(12/03 회의: 선반 끝이 잘려 보임).
+ */
+function FitToWidth({ children }: { children: ReactNode }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ scale: number; height?: number }>({ scale: 1 });
+
+  useEffect(() => {
+    const o = outer.current;
+    const i = inner.current;
+    if (!o || !i) return;
+    const update = () => {
+      // offsetWidth/Height는 transform(scale) 전 크기
+      const w = i.offsetWidth;
+      const scale = w > 0 ? Math.min(1, o.clientWidth / w) : 1;
+      setFit({ scale, height: scale < 1 ? i.offsetHeight * scale : undefined });
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(o);
+    ro.observe(i);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div ref={outer} className="w-full" style={{ height: fit.height }}>
+      <div
+        ref={inner}
+        className="mx-auto w-max origin-top-left"
+        style={{ transform: fit.scale < 1 ? `scale(${fit.scale})` : undefined }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /* ---------- 가로쌓기(책꽂이) ---------- */
 export function ShelfView({ books, theme }: { books: ShelfEntry[]; theme: Theme }) {
   return (
-    <div>
-      <div className="flex items-end justify-center gap-0.5">
+    <FitToWidth>
+      {/* px-2: 선반이 북엔드보다 조금 더 나오게 */}
+      <div className="flex items-end gap-0.5 px-2">
         <Bookend color={theme.bookend} />
         {books.map((book, i) => (
           <BookSpine
@@ -276,17 +330,21 @@ export function ShelfView({ books, theme }: { books: ShelfEntry[]; theme: Theme 
         <Bookend color={theme.bookend} />
       </div>
       <ShelfBoard color={theme.shelf} />
-    </div>
+    </FitToWidth>
   );
 }
 
 /* ---------- 세로쌓기(눕혀 쌓기) ---------- */
 const STACK_OFFSETS = [0, 0, -6, 8, 0, -10, 5, 0, 10, -4];
+/** 눕혀 쌓은 책의 좌우 어긋남(px). 공유 이미지도 같은 값을 쓴다. */
+export function stackOffset(book: ShelfEntry) {
+  return STACK_OFFSETS[hashSeed(`${book.key}-off`) % STACK_OFFSETS.length];
+}
 
 function FlatBook({ book, color, photo }: { book: ShelfEntry; color: string; photo?: boolean }) {
-  // 실사는 두께를 같게(PHOTO_SPINE_WIDTH) 하고 길이를 더 길게 눕힌다.
-  const width = Math.round((160 + (hashSeed(book.title) % 4) * 14) * (photo ? 1.3 : 1)); // 160~202 (실사 208~263)
-  const offset = STACK_OFFSETS[hashSeed(`${book.key}-off`) % STACK_OFFSETS.length];
+  // 모든 색감에서 실사와 같은 비율: 두께 PHOTO_SPINE_WIDTH, 길이는 세운 책등 높이와 같게.
+  const width = flatBookLength(book.title); // 196~237
+  const offset = stackOffset(book);
   const ratio = useSpineRatio(book.sideCoverUrl, !!photo);
 
   if (ratio != null && book.sideCoverUrl) {
@@ -319,10 +377,10 @@ function FlatBook({ book, color, photo }: { book: ShelfEntry; color: string; pho
   return (
     <div
       title={book.title}
-      className="flex h-[26px] items-center rounded-[3px] border border-ink px-2.5"
+      className="flex items-center rounded-[3px] border border-ink px-2.5"
       style={{
         width,
-        height: photo ? PHOTO_SPINE_WIDTH : undefined,
+        height: PHOTO_SPINE_WIDTH,
         backgroundColor: color,
         color: spineTextColor(color),
         transform: offset ? `translateX(${offset}px)` : undefined,
@@ -339,21 +397,21 @@ function FlatBook({ book, color, photo }: { book: ShelfEntry; color: string; pho
 
 export function StackView({ books, theme }: { books: ShelfEntry[]; theme: Theme }) {
   return (
-    <div>
-      {/* 먼저 읽은 책이 맨 아래에 깔리도록 역순으로 쌓는다 */}
-      <div className="mb-1 flex flex-col-reverse items-center gap-1">
+    <FitToWidth>
+      {/* 먼저 읽은 책이 맨 아래에 깔리도록 역순으로 쌓는다. px-5: 좌우로 어긋난 책보다 선반이 조금 더 길게 */}
+      <div className="mb-1 flex flex-col-reverse items-center gap-1 px-5">
         {books.map((book, i) => (
           <FlatBook key={book.key} book={book} color={theme.spines[i % theme.spines.length]} photo={theme.photo} />
         ))}
       </div>
       <ShelfBoard color={theme.shelf} />
-    </div>
+    </FitToWidth>
   );
 }
 
 /* ---------- 펼치기(표지) — 삐뚤빼뚤한 느낌으로 배치 ---------- */
-const GRID_TILTS = [-3, 2, 4, -2, 1, -4, 3, -1, 2, -3];
-const GRID_SHIFTS = [0, 6, -4, 8, -6, 2, -2, 6, 0, -5];
+export const GRID_TILTS = [-3, 2, 4, -2, 1, -4, 3, -1, 2, -3];
+export const GRID_SHIFTS = [0, 6, -4, 8, -6, 2, -2, 6, 0, -5];
 
 export function GridView({ books, theme }: { books: ShelfEntry[]; theme: Theme }) {
   return (

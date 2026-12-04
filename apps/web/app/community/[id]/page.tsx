@@ -5,7 +5,7 @@
  * 요약(표지·모임 이름·책·읽는 방식·인원) / 모임 소개 / 멤버(모임장 표시·초대하기) / 함께 읽은 책
  * 모임장: 이름·소개 수정, 모임장 넘기기, 모임 끝내기 · 멤버: 책모임 나가기
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiClient, type MeetingDetail, type MeetingMember } from "@booktalk/api-client";
 import { useRequireAuth } from "../../../lib/useRequireAuth";
@@ -64,6 +64,8 @@ export default function MeetingDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [showAllBooks, setShowAllBooks] = useState(false);
+  // 팝업에서 실패 메시지를 바로 알리기 위한 최신 에러(상태 반영 전에 읽어야 해서 ref)
+  const actionErrorRef = useRef<string | null>(null);
 
   // 시트/팝업
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -103,6 +105,7 @@ export default function MeetingDetailPage() {
     if (action) return false;
     setAction(key);
     setActionError(null);
+    actionErrorRef.current = null;
     try {
       await fn();
       if (backOnDone) {
@@ -112,7 +115,9 @@ export default function MeetingDetailPage() {
       setMeeting(await apiClient.getMeeting(meetingId));
       return true;
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : "처리에 실패했어요.");
+      const msg = e instanceof Error ? e.message : "처리에 실패했어요.";
+      actionErrorRef.current = msg;
+      setActionError(msg);
       return false;
     } finally {
       setAction(null);
@@ -166,7 +171,7 @@ export default function MeetingDetailPage() {
               <p className="mt-1 text-xs text-gray-500">{meeting.readingMode === "SOLO" ? "따로 읽기" : "같이 읽기"}</p>
               <p className="text-xs text-gray-500">
                 {closed
-                  ? `${meeting.currentMemberCount}명이 함께 읽었어요 · ${formatDot(meeting.closedAt)} 종료`
+                  ? `${meeting.currentMemberCount}명이 함께 읽었어요${meeting.closedAt ? ` · ${formatDot(meeting.closedAt)} 종료` : ""}`
                   : `${meeting.currentMemberCount}명 참여중`}
               </p>
             </div>
@@ -332,6 +337,7 @@ export default function MeetingDetailPage() {
             >
               {action === "edit" ? "저장 중..." : "저장"}
             </button>
+            {actionError && <p className="mt-3 text-center text-sm text-red-600">{actionError}</p>}
           </BottomSheet>
 
           {/* 새 모임장 고르기 */}
@@ -382,8 +388,9 @@ export default function MeetingDetailPage() {
             onCancel={() => setHostConfirmOpen(false)}
             onConfirm={async () => {
               if (!pickedHost) return;
-              await run("host", () => apiClient.transferMeetingHost(meeting.id, pickedHost.userId));
+              const ok = await run("host", () => apiClient.transferMeetingHost(meeting.id, pickedHost.userId));
               setHostConfirmOpen(false);
+              if (!ok) window.alert(actionErrorRef.current ?? "모임장을 넘기지 못했어요.");
             }}
           />
 
@@ -396,8 +403,9 @@ export default function MeetingDetailPage() {
             busy={action === "close"}
             onCancel={() => setCloseConfirmOpen(false)}
             onConfirm={async () => {
-              await run("close", () => apiClient.closeMeeting(meeting.id));
+              const ok = await run("close", () => apiClient.closeMeeting(meeting.id));
               setCloseConfirmOpen(false);
+              if (!ok) window.alert(actionErrorRef.current ?? "모임을 끝내지 못했어요.");
             }}
           />
 

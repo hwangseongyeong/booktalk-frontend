@@ -75,11 +75,7 @@ export function attractionSentence(topWords: { word: string }[]): string | null 
 }
 
 /* ---------- 요약 카드 ---------- */
-/** 읽은 책 / 고른 단어 / 남긴 리뷰 요약. 리딩 데이터와 내 책장 꾸미기 탭에서 함께 쓴다. */
-export function BookSummary({ books }: { books: ShelfEntry[] }) {
-  return <SummaryCard stats={computeStats(books)} />;
-}
-
+/** 읽은 책 / 고른 단어 / 남긴 리뷰 요약. 리딩 데이터 탭에만 둔다(12/03 회의: 내 책장 꾸미기에서는 뺌). */
 function SummaryCard({ stats }: { stats: ReadingStats }) {
   const items: [string, string][] = [
     [`${stats.books}권`, "읽은 책"],

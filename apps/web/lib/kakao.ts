@@ -126,3 +126,36 @@ export async function shareMeetingToKakao(params: {
     buttonTitle: "모임 참여하기",
   });
 }
+
+/**
+ * 북박스 책장 이미지를 카카오톡으로 공유한다.
+ * imageUrl은 카카오 서버가 직접 받아 가므로 공개 접근 가능한 절대 https URL이어야 한다
+ * (북박스에서는 canvas로 그린 이미지를 업로드한 뒤 그 URL을 넘긴다).
+ */
+export async function shareBookshelfToKakao(params: {
+  /** 공유 카드 이미지(절대 https URL, 정사각형 권장) */
+  imageUrl: string;
+  title: string;
+  description?: string;
+  /** 카드를 눌렀을 때 열 링크(기본 https://text42.app) */
+  url?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+}): Promise<void> {
+  const { imageUrl, title, description, url = "https://text42.app", imageWidth = 800, imageHeight = 800 } = params;
+  if (!/^https?:\/\//.test(imageUrl)) throw new Error("공유할 이미지 주소가 올바르지 않아요.");
+  const kakao = await ensureKakao();
+  const link: KakaoLink = { mobileWebUrl: url, webUrl: url };
+  kakao.Share.sendDefault({
+    objectType: "feed",
+    content: {
+      title,
+      description: description ?? "",
+      imageUrl,
+      imageWidth,
+      imageHeight,
+      link,
+    },
+    buttons: [{ title: "텍스트사이에서 보기", link }],
+  });
+}
