@@ -97,6 +97,26 @@ function CameraCaptureInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
+  // 읽는 중인 책 목록(같은 책은 한 번만). 훅은 반드시 아래 early return보다 위에 둔다.
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    apiClient
+      .getMyReadingRecords()
+      .then((list) => {
+        if (cancelled) return;
+        const seen = new Set<number>();
+        const reading = list
+          .filter((r) => r.status === "READING" && !seen.has(r.book.id) && !!seen.add(r.book.id))
+          .map((r) => r.book);
+        setBooks(reading);
+        // 이어받은 책이 읽는 중 목록에 없으면 선택을 비운다(칩엔 '책 선택'인데 몰래 전달되는 것 방지)
+        setBookId((cur) => (cur != null && !reading.some((b) => b.id === cur) ? null : cur));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [ready]);
+
   if (!ready) return null;
 
   // 카메라 전/후면 전환
@@ -153,37 +173,18 @@ function CameraCaptureInner() {
     await startStream(facing);
   }
 
-  // 읽는 중인 책 목록(같은 책은 한 번만)
-  useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    apiClient
-      .getMyReadingRecords()
-      .then((list) => {
-        if (cancelled) return;
-        const seen = new Set<number>();
-        setBooks(
-          list
-            .filter((r) => r.status === "READING" && !seen.has(r.book.id) && !!seen.add(r.book.id))
-            .map((r) => r.book),
-        );
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [ready]);
-
   // [사용하기] → 읽는 책이 있으면 '어디에 남길까요?'를 먼저 묻는다
   function onUse() {
     if (books.length > 0) {
       setSheetMore(false);
       setSheetOpen(true);
     } else {
-      usePhoto();
+      submitPhoto();
     }
   }
 
   // 촬영본 업로드 → 기록 작성 화면으로 사진 URL·책 전달
-  async function usePhoto() {
+  async function submitPhoto() {
     if (!shot) return;
     setSheetOpen(false);
     setPhase("uploading");
@@ -191,7 +192,8 @@ function CameraCaptureInner() {
       const file = new File([shot.blob], `capture-${Date.now()}.jpg`, { type: "image/jpeg" });
       const { url } = await apiClient.uploadImage(file);
       URL.revokeObjectURL(shot.url);
-      const bookQuery = bookId != null ? `&bookId=${bookId}` : "";
+      // 책 선택을 항상 명시해서 넘긴다(none = 책 없이). 기록 화면의 임시 저장 책이 되살아나지 않게.
+      const bookQuery = `&bookId=${bookId ?? "none"}`;
       router.push(`/community/record?image=${encodeURIComponent(url)}${bookQuery}`);
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : "업로드에 실패했어요.");
@@ -325,7 +327,7 @@ function CameraCaptureInner() {
               <button
                 onClick={() => {
                   stopStream();
-                  router.push(`/community/record${bookId != null ? `?bookId=${bookId}` : ""}`);
+                  router.push(`/community/record?bookId=${bookId ?? "none"}`);
                 }}
                 className="text-white/60"
               >
@@ -374,7 +376,7 @@ function CameraCaptureInner() {
           )}
           <button
             type="button"
-            onClick={() => (phase === "captured" ? usePhoto() : setSheetOpen(false))}
+            onClick={() => (phase === "captured" ? submitPhoto() : setSheetOpen(false))}
             className="mt-5 w-full rounded-full border border-ink bg-point py-3.5 text-[15px] font-bold text-ink"
           >
             {phase === "captured" ? "다음" : "확인"}

@@ -27,6 +27,7 @@ function RecordWriteInner() {
   const searchParams = useSearchParams();
   const imageFromQuery = searchParams.get("image"); // 카메라에서 업로드 후 돌아올 때 전달됨
   const bookIdFromQuery = Number(searchParams.get("bookId")) || null; // 홈 '기록하기'에서 책을 지정해 들어올 때
+  const noBookFromQuery = searchParams.get("bookId") === "none"; // 카메라에서 '책 없이'를 고른 경우
 
   const [content, setContent] = useState("");
   const [bookId, setBookId] = useState<number | "">("");
@@ -54,6 +55,7 @@ function RecordWriteInner() {
     }
     if (imageFromQuery) setImageUrl(imageFromQuery);
     if (bookIdFromQuery) setBookId(bookIdFromQuery);
+    if (noBookFromQuery) setBookId("");
     setHydrated(true);
     // 마운트 시 1회만
     // eslint-disable-next-line react-hooks/exhaustive-deps
