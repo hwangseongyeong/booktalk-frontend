@@ -238,20 +238,20 @@ export default function ReviewPage() {
           {error && <p className="mt-4 text-center text-sm text-red-600">{error}</p>}
 
           {/* 하단 고정 버튼 */}
-          <div className="fixed bottom-0 left-1/2 z-50 flex w-full max-w-md -translate-x-1/2 gap-2 bg-white px-6 pb-6 pt-3">
-            <button
-              onClick={handleDelete}
-              disabled={submitting || deleting}
-              className="shrink-0 rounded-full border border-gray-300 px-6 py-4 text-base font-bold text-red-600 transition hover:bg-gray-50 disabled:opacity-40"
-            >
-              {deleting ? "삭제 중..." : "삭제"}
-            </button>
+          <div className="fixed bottom-0 left-1/2 z-50 flex w-full max-w-md -translate-x-1/2 justify-center gap-2 bg-white px-6 pb-6 pt-3">
             <button
               onClick={handleSave}
               disabled={!canSubmit || deleting}
-              className="flex-1 rounded-full border border-gray-900 bg-point py-4 text-base font-bold text-gray-900 transition hover:brightness-95 disabled:opacity-40"
+              className="shrink-0 rounded-full border border-gray-900 bg-point px-6 py-4 text-base font-bold text-gray-900 transition hover:brightness-95 disabled:opacity-40"
             >
-              {submitting ? "저장 중..." : "수정 완료"}
+              {submitting ? "저장 중..." : "수정"}
+            </button>
+            <button
+              onClick={handleDelete}
+              disabled={submitting || deleting}
+              className="shrink-0 rounded-full border border-gray-900 px-6 py-4 text-base font-bold text-gray-900 transition hover:bg-gray-50 disabled:opacity-40"
+            >
+              {deleting ? "삭제 중..." : "삭제"}
             </button>
           </div>
         </>
