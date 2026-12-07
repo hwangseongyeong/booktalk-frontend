@@ -753,6 +753,7 @@ export default function MeetingChatPage() {
                           src={m.senderProfileImageUrl}
                           color={m.senderProfileColor ?? undefined}
                           size={32}
+                          border="none"
                         />
                       )}
                     </div>
