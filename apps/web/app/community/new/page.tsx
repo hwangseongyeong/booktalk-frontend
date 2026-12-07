@@ -145,7 +145,7 @@ export default function CreateMeetingPage() {
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="예: 소년이 온다 함께 읽기"
+          placeholder="예: 인문학 함께 읽기"
           className="mt-3 w-full rounded-full border border-gray-300 bg-white px-5 py-4 text-base outline-none placeholder:text-gray-400 focus:border-gray-900"
         />
       </section>
@@ -156,7 +156,7 @@ export default function CreateMeetingPage() {
         <textarea
           value={intro}
           onChange={(e) => setIntro(e.target.value)}
-          placeholder="예: 한 장씩 읽고 문장을 나눠요"
+          placeholder="예: 우리 동네 북클럽, 우리끼리 북토크!"
           className="mt-3 h-[87px] w-full resize-none rounded-3xl border border-gray-300 bg-white px-5 py-4 text-base outline-none placeholder:text-gray-400 focus:border-gray-900"
         />
       </section>
