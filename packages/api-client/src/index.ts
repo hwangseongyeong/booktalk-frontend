@@ -783,6 +783,10 @@ export const apiClient = {
       body: JSON.stringify({ emoji }),
     }),
 
+  /** 내 메시지 삭제(보낸 사람만). 다른 참여자에게는 WebSocket DELETE 이벤트로 전달된다 */
+  deleteMeetingMessage: (id: number, messageId: number) =>
+    request<void>(`/meetings/${id}/messages/${messageId}`, { method: "DELETE" }),
+
   // ---------- 어드민 (ADMIN 역할 전용. 비-관리자는 403) ----------
   getAdminMetrics: () => request<AdminMetrics>("/admin/metrics"),
 

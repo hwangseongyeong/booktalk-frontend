@@ -293,6 +293,11 @@ export default function MeetingChatPage() {
   const [showEmoji, setShowEmoji] = useState(false);
   // 리액션 피커가 열려 있는 메시지 id (없으면 null)
   const [reactingTo, setReactingTo] = useState<number | null>(null);
+  // 내 메시지를 길게 누르면 뜨는 복사·삭제 메뉴(카카오톡처럼)
+  const [actionFor, setActionFor] = useState<MeetingChatMessage | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressFired = useRef(false);
 
   // 폴링에서 마지막으로 받은 메시지 id (afterId). stale closure 방지로 ref 사용.
   const lastIdRef = useRef<number>(0);
@@ -361,6 +366,86 @@ export default function MeetingChatPage() {
 
   // 메시지에 이모지 리액션 토글(이모지별 독립). 응답으로 온 집계 결과로 해당 메시지를 갱신한다.
   // 여러 이모지를 연속으로 달 수 있도록 선택해도 피커를 닫지 않는다(닫기는 🙂 버튼으로).
+  function removeMessage(messageId: number) {
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    setActionFor((cur) => (cur?.id === messageId ? null : cur));
+  }
+
+  function showToast(text: string) {
+    setToast(text);
+    setTimeout(() => setToast((t) => (t === text ? null : t)), 1500);
+  }
+
+  // 길게 누르기(0.5초). 손가락이 움직이면(스크롤) 취소. 데스크톱은 우클릭(contextmenu)으로도 연다.
+  function longPressHandlers(m: MeetingChatMessage) {
+    const cancel = () => {
+      if (pressTimer.current) clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    };
+    return {
+      onPointerDown: () => {
+        pressFired.current = false;
+        cancel();
+        pressTimer.current = setTimeout(() => {
+          pressFired.current = true;
+          setReactingTo(null);
+          setActionFor(m);
+        }, 500);
+      },
+      onPointerUp: cancel,
+      onPointerLeave: cancel,
+      onPointerMove: (e: React.PointerEvent) => {
+        if (Math.abs(e.movementX) + Math.abs(e.movementY) > 4) cancel();
+      },
+      onPointerCancel: cancel,
+      onContextMenu: (e: React.MouseEvent) => {
+        e.preventDefault();
+        cancel();
+        pressFired.current = true;
+        setReactingTo(null);
+        setActionFor(m);
+      },
+      // 길게 누른 직후의 클릭(사진 크게 보기 등)은 막는다
+      onClickCapture: (e: React.MouseEvent) => {
+        if (pressFired.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          pressFired.current = false;
+        }
+      },
+    };
+  }
+
+  async function handleCopy(m: MeetingChatMessage) {
+    setActionFor(null);
+    const text = m.content ?? "";
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // clipboard API가 막힌 WebView 등: 임시 textarea로 복사
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    showToast("복사했어요");
+  }
+
+  async function handleDeleteMessage(m: MeetingChatMessage) {
+    setActionFor(null);
+    if (!window.confirm("정말 삭제하시겠습니까?")) return;
+    try {
+      await apiClient.deleteMeetingMessage(meetingId, m.id);
+      removeMessage(m.id);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "삭제하지 못했어요.");
+    }
+  }
+
   async function handleReact(messageId: number, emoji: string) {
     try {
       const updated = await apiClient.reactToMeetingMessage(meetingId, messageId, emoji);
@@ -465,6 +550,8 @@ export default function MeetingChatPage() {
           const data = JSON.parse(ev.data);
           if (data.type === "MESSAGE" && data.message) {
             appendMessages([data.message as MeetingChatMessage]);
+          } else if (data.type === "DELETE" && typeof data.messageId === "number") {
+            removeMessage(data.messageId);
           } else if (data.type === "REACTION" && typeof data.messageId === "number") {
             applyReactionEvent(data.messageId, (data.reactions ?? []) as ReactionEventEntry[]);
           }
@@ -724,12 +811,16 @@ export default function MeetingChatPage() {
                   </div>
                 ) : m.mine ? (
                   <div className={startOfGroup ? "mt-3" : "mt-0.5"}>
-                    {/* 내 말풍선: 카카오톡처럼 오른쪽 정렬 + 앱 포인트 노랑(point). 시간은 말풍선 왼쪽 아래 */}
+                    {/* 내 말풍선: 카카오톡처럼 오른쪽 정렬 + 앱 포인트 노랑(point). 시간은 말풍선 왼쪽 아래.
+                        길게 누르면 복사·삭제 메뉴 */}
                     <div className="flex items-end justify-end gap-1.5">
                       {endOfGroup && (
                         <span className="mb-0.5 shrink-0 text-[10px] text-gray-400">{formatTime(m.createdAt)}</span>
                       )}
-                      <div className="flex max-w-[74%] flex-col items-end gap-1">
+                      <div
+                        {...longPressHandlers(m)}
+                        className="flex max-w-[74%] select-none flex-col items-end gap-1 [-webkit-touch-callout:none]"
+                      >
                         <AttachmentBlock m={m} mine />
                         {m.content && (
                           <p
@@ -817,6 +908,54 @@ export default function MeetingChatPage() {
         )}
         <div ref={bottomRef} />
       </div>
+
+      {/* 내 메시지 길게 누르기 메뉴: 복사 · 삭제 */}
+      {actionFor && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40" onClick={() => setActionFor(null)}>
+          <div
+            role="menu"
+            aria-label="메시지 메뉴"
+            className="w-full max-w-md px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="overflow-hidden rounded-2xl bg-white">
+              {actionFor.content && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handleCopy(actionFor)}
+                  className="w-full py-4 text-center text-base font-medium text-gray-900 hover:bg-gray-50"
+                >
+                  복사
+                </button>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => handleDeleteMessage(actionFor)}
+                className={`w-full py-4 text-center text-base font-medium text-red-600 hover:bg-gray-50 ${
+                  actionFor.content ? "border-t border-gray-100" : ""
+                }`}
+              >
+                삭제
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActionFor(null)}
+              className="mt-2 w-full rounded-2xl bg-white py-4 text-center text-base font-bold text-gray-900 hover:bg-gray-50"
+            >
+              취소
+            </button>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-28 z-[70] flex justify-center">
+          <span className="rounded-full bg-gray-900/85 px-4 py-2 text-sm text-white">{toast}</span>
+        </div>
+      )}
 
       {/* 리액션 피커 바깥 탭 시 닫기 */}
       {reactingTo !== null && (
