@@ -234,7 +234,7 @@ export default function BookBoxPage() {
       </header>
 
       {/* 소개 문구 */}
-      <p className="mt-3 text-sm font-medium text-ink">나만의 책장을 디자인하고, 친구들과 공유해 보세요.</p>
+      <p className="mt-3 text-sm font-medium text-ink">내 책장의 히스토리를, 친구들과 공유해 보세요.</p>
 
       {/* 탭 */}
       <div className="mt-4 grid grid-cols-2 border-b border-fill-strong">
