@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiClient, type MeetingDetail } from "@booktalk/api-client";
 import { useRequireAuth } from "../../../../lib/useRequireAuth";
@@ -17,6 +17,8 @@ export default function MeetingInvitePage() {
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
+  // 자동 참여는 한 번만(개발 모드 effect 이중 실행·재렌더로 중복 호출 방지).
+  const autoJoinTried = useRef(false);
 
   useEffect(() => {
     if (!ready) return;
@@ -30,13 +32,36 @@ export default function MeetingInvitePage() {
     setError(null);
     apiClient
       .getMeetingByInvite(token)
-      .then((m) => { if (!cancelled) setMeeting(m); })
+      .then(async (m) => {
+        if (cancelled) return;
+        // 초대 링크로 들어오면 확인 단계 없이 바로 참여시키고 모임으로 보낸다.
+        // 이미 참여 중이면 바로 이동. 종료·정원 초과면 아래 안내 화면을 그대로 보여준다.
+        if (m.joined) {
+          router.replace(`/community/${m.id}`);
+          return;
+        }
+        const joinable = m.status !== "CLOSED" && m.currentMemberCount < m.capacity;
+        if (joinable && !autoJoinTried.current) {
+          autoJoinTried.current = true;
+          setJoining(true);
+          try {
+            await apiClient.joinByInvite(token);
+            router.replace(`/community/${m.id}`);
+            return;
+          } catch (e) {
+            // 실패하면 초대 화면을 띄우고 '참여하기'로 다시 시도할 수 있게 둔다.
+            setJoinError(e instanceof Error ? e.message : "참여에 실패했어요.");
+            setJoining(false);
+          }
+        }
+        if (!cancelled) setMeeting(m);
+      })
       .catch((e) => {
         if (!cancelled) setError(e instanceof Error ? e.message : "초대 링크를 확인하지 못했어요.");
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [ready, token]);
+  }, [ready, token, router]);
 
   if (!ready) return null;
 
@@ -58,8 +83,8 @@ export default function MeetingInvitePage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col bg-white px-6 pb-8 pt-8">
-      {loading ? (
-        <p className="py-16 text-center text-sm text-gray-400">불러오는 중...</p>
+      {loading || (joining && !meeting) ? (
+        <p className="py-16 text-center text-sm text-gray-400">{joining ? "모임에 참여하는 중..." : "불러오는 중..."}</p>
       ) : error ? (
         <p className="py-16 text-center text-sm text-red-600">{error}</p>
       ) : meeting ? (
