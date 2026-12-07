@@ -520,8 +520,9 @@ export default function ShelfPage() {
     }
   }
 
-  // 독서중 삭제 → 기록 삭제. 더보기 메뉴에서 실행하므로 별도 확인창 없이 바로 처리한다.
+  // 독서중 삭제 → 기록 삭제. 되돌릴 수 없으니 확인을 받는다.
   async function handleDeleteReading(key: string) {
+    if (!window.confirm("정말 삭제하시겠습니까?")) return;
     setCancelingKey(key);
     setActionError(null);
     try {
