@@ -99,10 +99,15 @@ function SummaryCard({ stats }: { stats: ReadingStats }) {
  * 책 쌓기 그래프(11/26 회의).
  *  - 한 권 = 블록 하나, 모두 노랑으로 쌓는다(12/01 요청: 노랑·흰색 교대 → 전부 노랑).
  *  - 10권 미만: 권수만큼 그대로 쌓는다(일반 사용자는 대체로 월 10권 미만).
- *  - 10권 이상: 아래 3권 + 연한 노랑 가로선(생략 표시) + 위 3권만 그리고, 맨 위에 권수를 숫자로 쓴다.
+ *  - 10권 이상: 아래 3권 + 연한 노랑 가로선(생략 표시) + 위 3권만 그린다.
+ *  - 1권 이상이면 쌓인 블록 맨 위에 권수를 숫자로 쓴다(12/07 요청: 10권 미만도 표시).
  */
 const COMPRESS_FROM = 10;
 const COMPRESSED_EACH_SIDE = 3;
+
+function StackCount({ count }: { count: number }) {
+  return <span className="mb-0.5 text-[10px] font-bold leading-none text-ink">{count}</span>;
+}
 
 function StackBlock() {
   return <span className="h-[9px] w-4 shrink-0 rounded-[2px] border border-ink bg-point" />;
@@ -112,10 +117,11 @@ function MonthStack({ count }: { count: number }) {
   // flex-col-reverse라 배열 앞쪽이 바닥이다.
   if (count < COMPRESS_FROM) {
     return (
-      <div className="flex flex-1 flex-col-reverse items-center gap-[3px]">
+      <div className="flex flex-1 flex-col-reverse items-center gap-[3px]" aria-label={`${count}권`}>
         {Array.from({ length: count }).map((_, i) => (
           <StackBlock key={i} />
         ))}
+        {count > 0 && <StackCount count={count} />}
       </div>
     );
   }
@@ -129,7 +135,7 @@ function MonthStack({ count }: { count: number }) {
       {Array.from({ length: COMPRESSED_EACH_SIDE }).map((_, i) => (
         <StackBlock key={`t${i}`} />
       ))}
-      <span className="text-[10px] font-bold leading-none text-ink">{count}</span>
+      <StackCount count={count} />
     </div>
   );
 }
@@ -142,8 +148,8 @@ function MonthlyChart({ books, year }: { books: ShelfEntry[]; year: number }) {
   const max = Math.max(...perMonth);
   return (
     <div className="mt-6">
-      {/* 9권(108px)·10권 이상 압축(약 90px)이 모두 들어가는 높이 */}
-      <div className="flex h-[112px] items-end border-b border-[#555] pb-1">
+      {/* 9권(105px)+권수 숫자, 10권 이상 압축이 모두 들어가는 높이 */}
+      <div className="flex h-[126px] items-end border-b border-[#555] pb-1">
         {perMonth.map((count, m) => (
           <MonthStack key={m} count={count} />
         ))}
