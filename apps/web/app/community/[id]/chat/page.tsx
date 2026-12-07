@@ -158,7 +158,7 @@ function AttachmentBlock({ m, mine }: { m: MeetingChatMessage; mine: boolean }) 
       href={downloadUrl}
       download={name}
       className={`flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-3 text-gray-900 transition-colors hover:bg-gray-50 ${
-        mine ? "w-full border-ink" : "border-gray-200 shadow-sm"
+        mine ? "border-ink" : "border-gray-200 shadow-sm"
       }`}
     >
       <FileIcon size={26} className="text-gray-400" />
@@ -186,12 +186,12 @@ function ImageAttachment({ url, alt, mine }: { url: string; alt: string; mine: b
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`block ${mine ? "w-full" : ""}`} aria-label="사진 크게 보기">
+      <button type="button" onClick={() => setOpen(true)} className="block" aria-label="사진 크게 보기">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={url}
           alt={alt}
-          className={`max-h-64 rounded-2xl object-cover ${mine ? "w-full" : "max-w-full"}`}
+          className={`max-h-64 max-w-full rounded-2xl object-cover ${mine ? "ml-auto" : ""}`}
         />
       </button>
       {open && (
@@ -724,22 +724,24 @@ export default function MeetingChatPage() {
                   </div>
                 ) : m.mine ? (
                   <div className={startOfGroup ? "mt-3" : "mt-0.5"}>
-                    {/* 내 말풍선: 화이트 + 검정 외곽선, 말 길이와 상관없이 가로 꽉 차게(12/01 요청). 시간은 아래 오른쪽 */}
-                    <div className="flex w-full flex-col items-stretch gap-1">
-                      <AttachmentBlock m={m} mine />
-                      {m.content && (
-                        <p
-                          className={`w-full whitespace-pre-wrap break-words border border-ink bg-white px-3.5 py-2.5 text-sm leading-relaxed text-gray-900 ${
-                            startOfGroup ? "rounded-2xl rounded-tr-md" : "rounded-2xl"
-                          }`}
-                        >
-                          {m.content}
-                        </p>
+                    {/* 내 말풍선: 카카오톡처럼 오른쪽 정렬 + 앱 포인트 노랑(point). 시간은 말풍선 왼쪽 아래 */}
+                    <div className="flex items-end justify-end gap-1.5">
+                      {endOfGroup && (
+                        <span className="mb-0.5 shrink-0 text-[10px] text-gray-400">{formatTime(m.createdAt)}</span>
                       )}
+                      <div className="flex max-w-[74%] flex-col items-end gap-1">
+                        <AttachmentBlock m={m} mine />
+                        {m.content && (
+                          <p
+                            className={`w-fit max-w-full whitespace-pre-wrap break-words bg-point px-3.5 py-2 text-sm leading-relaxed text-gray-900 shadow-sm ${
+                              startOfGroup ? "rounded-2xl rounded-tr-md" : "rounded-2xl"
+                            }`}
+                          >
+                            {m.content}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    {endOfGroup && (
-                      <p className="mt-0.5 text-right text-[10px] text-gray-400">{formatTime(m.createdAt)}</p>
-                    )}
                     {chips}
                   </div>
                 ) : (
