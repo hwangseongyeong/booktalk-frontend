@@ -855,7 +855,7 @@ export default function MeetingChatPage() {
                         <p className="mb-1 ml-1 text-xs font-medium text-gray-500">{m.senderNickname}</p>
                       )}
                       <div className="relative flex items-end gap-1.5">
-                        {/* 길게 누르면 리액션 이모지 선택(카카오톡처럼) */}
+                        {/* 길게 누르면 리액션 이모지 선택 + 복사(카카오톡처럼) */}
                         <div
                           {...longPressHandlers(() => {
                             setActionFor(null);
@@ -877,9 +877,9 @@ export default function MeetingChatPage() {
                         {endOfGroup && (
                           <span className="mb-0.5 shrink-0 text-[10px] text-gray-400">{formatTime(m.createdAt)}</span>
                         )}
-                        {/* 리액션 이모지 피커 */}
+                        {/* 리액션 이모지 피커 + 복사 */}
                         {reactingTo === m.id && (
-                          <div className="absolute bottom-full left-0 z-10 mb-1 flex gap-0.5 rounded-full border border-gray-200 bg-white px-1.5 py-1 shadow-lg">
+                          <div className="absolute bottom-full left-0 z-10 mb-1 flex items-center gap-0.5 rounded-full border border-gray-200 bg-white px-1.5 py-1 shadow-lg">
                             {REACTION_EMOJIS.map((emoji) => {
                               const picked = m.reactions.some((r) => r.emoji === emoji && r.mine);
                               return (
@@ -898,6 +898,21 @@ export default function MeetingChatPage() {
                                 </button>
                               );
                             })}
+                            {m.content && (
+                              <>
+                                <span className="mx-1 h-5 w-px bg-gray-200" aria-hidden />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReactingTo(null);
+                                    handleCopy(m);
+                                  }}
+                                  className="h-8 shrink-0 whitespace-nowrap rounded-full px-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100"
+                                >
+                                  복사
+                                </button>
+                              </>
+                            )}
                           </div>
                         )}
                       </div>
