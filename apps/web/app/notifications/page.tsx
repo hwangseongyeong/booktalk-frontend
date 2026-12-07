@@ -123,7 +123,7 @@ export default function NotificationsPage() {
                     <span className="shrink-0 text-[11px] text-muted">{relativeTime(n.createdAt)}</span>
                   </span>
                   <span className="mt-1 line-clamp-2 block text-sm text-ink-soft">
-                    <span className="font-medium text-ink">{n.actorNickname ?? "멤버"}</span> {n.content}
+                    <span className="font-medium text-ink">{n.actorNickname ?? "멤버"}</span>님이 함께 읽기에 글을 올렸어요
                   </span>
                 </span>
               </button>
