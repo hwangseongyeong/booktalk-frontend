@@ -79,23 +79,40 @@ function useUnreadNotificationCount() {
   return count;
 }
 
+/** 종 아이콘 + 안 읽은 개수 배지 */
+function BellWithBadge({ size, unread }: { size?: number; unread: number }) {
+  return (
+    <span className="relative inline-flex">
+      <BellIcon size={size} />
+      {unread > 0 && (
+        <span
+          aria-label={`안 읽은 알림 ${unread}개`}
+          className="absolute -right-1.5 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+        >
+          {unread > 99 ? "99+" : unread}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** 라벨 없는 알림 아이콘(상세 화면 헤더용). 누르면 알림 화면. */
+export function NotificationBell({ className = "" }: { className?: string }) {
+  const unread = useUnreadNotificationCount();
+  return (
+    <Link href="/notifications" aria-label="알림" className={className}>
+      <BellWithBadge unread={unread} />
+    </Link>
+  );
+}
+
 /** 알림 + 책등록 — 탭 화면 공통 헤더 아이콘 묶음. 알림에는 안 읽은 개수 배지. */
 export function NotifyAndAddBookActions() {
   const unread = useUnreadNotificationCount();
   return (
     <>
       <HeaderAction label="알림" href="/notifications">
-        <span className="relative inline-flex">
-          <BellIcon size={HEADER_ICON_SIZE} />
-          {unread > 0 && (
-            <span
-              aria-label={`안 읽은 알림 ${unread}개`}
-              className="absolute -right-1.5 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
-            >
-              {unread > 99 ? "99+" : unread}
-            </span>
-          )}
-        </span>
+        <BellWithBadge size={HEADER_ICON_SIZE} unread={unread} />
       </HeaderAction>
       <HeaderAction label="책등록" href="/books">
         {/* eslint-disable-next-line @next/next/no-img-element */}

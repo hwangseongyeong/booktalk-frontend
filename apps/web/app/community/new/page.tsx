@@ -8,7 +8,8 @@ import {
   type MeetingDetail,
 } from "@booktalk/api-client";
 import { useRequireAuth } from "../../../lib/useRequireAuth";
-import { BellIcon, BooksStackIcon } from "../../../components/icons";
+import { BooksStackIcon } from "../../../components/icons";
+import { NotificationBell } from "../../../components/header-actions";
 import { MeetingCover } from "../../../components/community";
 import { KakaoInviteButton } from "../../../components/bookmate-sheets";
 
@@ -133,9 +134,7 @@ export default function CreateMeetingPage() {
           <button onClick={() => router.back()} aria-label="뒤로" className="text-2xl text-gray-900">
             ←
           </button>
-          <button aria-label="알림" className="text-gray-900">
-            <BellIcon />
-          </button>
+          <NotificationBell className="text-gray-900" />
         </div>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-gray-900">책 모임 만들기</h1>
       </header>

@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { apiClient, resolveAssetUrl, type ReadingRecord, type ReadAmount } from "@booktalk/api-client";
 import { useRequireAuth } from "../../../../lib/useRequireAuth";
 import { Yes24Link, YES24_CREDIT } from "../../../../components/yes24-link";
-import { BellIcon } from "../../../../components/icons";
+import { NotificationBell } from "../../../../components/header-actions";
 import { FEELINGS, WordSection, splitFeelings, toggleFeeling } from "../../../../components/review-tags";
 
 function todayString() {
@@ -107,9 +107,7 @@ export default function CompleteReadingPage() {
             <path d="M15 19l-7-7 7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <button aria-label="알림" className="p-1 text-gray-800">
-          <BellIcon />
-        </button>
+        <NotificationBell className="p-1 text-gray-800" />
       </header>
       <h1 className="mt-1 text-3xl font-extrabold text-gray-900">나의 리뷰</h1>
       <div className="mt-4 border-t border-gray-200" />
