@@ -18,6 +18,7 @@ export default function ReviewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const [endDate, setEndDate] = useState("");
   const [readAmount, setReadAmount] = useState<ReadAmount>("ALL");
@@ -85,6 +86,22 @@ export default function ReviewPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "리뷰 수정에 실패했어요.");
       setSubmitting(false);
+    }
+  }
+
+  // 완독 기록(리뷰 포함) 삭제. 되돌릴 수 없으니 확인을 받는다.
+  async function handleDelete() {
+    if (!record || submitting || deleting) return;
+    if (!window.confirm("정말 삭제하시겠습니까?\n남긴 리뷰와 고른 단어도 함께 지워져요.")) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await apiClient.cancelReadingRecord(record.id);
+      // 삭제 후 북로그 완독 탭으로(이 기록 화면은 더 없으니 replace).
+      router.replace("/shelf?tab=completed");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "삭제에 실패했어요.");
+      setDeleting(false);
     }
   }
 
@@ -221,11 +238,18 @@ export default function ReviewPage() {
           {error && <p className="mt-4 text-center text-sm text-red-600">{error}</p>}
 
           {/* 하단 고정 버튼 */}
-          <div className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 bg-white px-6 pb-6 pt-3">
+          <div className="fixed bottom-0 left-1/2 z-50 flex w-full max-w-md -translate-x-1/2 gap-2 bg-white px-6 pb-6 pt-3">
+            <button
+              onClick={handleDelete}
+              disabled={submitting || deleting}
+              className="shrink-0 rounded-full border border-gray-300 px-6 py-4 text-base font-bold text-red-600 transition hover:bg-gray-50 disabled:opacity-40"
+            >
+              {deleting ? "삭제 중..." : "삭제"}
+            </button>
             <button
               onClick={handleSave}
-              disabled={!canSubmit}
-              className="w-full rounded-full border border-gray-900 bg-point py-4 text-base font-bold text-gray-900 transition hover:brightness-95 disabled:opacity-40"
+              disabled={!canSubmit || deleting}
+              className="flex-1 rounded-full border border-gray-900 bg-point py-4 text-base font-bold text-gray-900 transition hover:brightness-95 disabled:opacity-40"
             >
               {submitting ? "저장 중..." : "수정 완료"}
             </button>

@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient, authStorage, resolveAssetUrl, type ReadingRecord } from "@booktalk/api-client";
 import { useRequireAuth } from "../../lib/useRequireAuth";
-import { KebabIcon, TrashIcon } from "../../components/icons";
+import { TrashIcon } from "../../components/icons";
 import { BottomNav } from "../../components/bottom-nav";
 import { NotifyAndAddBookActions } from "../../components/header-actions";
 
@@ -167,107 +167,22 @@ function Cover({ book }: { book: ShelfEntry }) {
   );
 }
 
-/** 완독 책 메뉴에서 실행할 동작들. */
-type CompletedActions = {
-  onEdit: (key: string) => void;
-  onReopen: (key: string) => void;
-  onDelete: (key: string) => void;
-  busyKey: string | null;
-  openMenuKey: string | null;
-  onToggleMenu: (key: string | null) => void;
-};
-
-/**
- * 완독 책 더보기 메뉴: 수정 · 읽는 중으로 되돌리기 · 삭제.
- * (독서중 카드에 있던 KebabIcon 더보기 메뉴와 같은 모양 — 흰 원형 버튼 + 굵은 테두리 팝업)
- * align: 3열 그리드 첫 열은 왼쪽 정렬해야 메뉴가 화면 밖으로 나가지 않는다.
- */
-function CompletedMenu({
-  bookKey,
-  actions,
-  align = "right",
-}: {
-  bookKey: string;
-  actions: CompletedActions;
-  align?: "left" | "right";
-}) {
-  const open = actions.openMenuKey === bookKey;
-  const busy = actions.busyKey === bookKey;
-  const itemCls =
-    "flex w-full items-center whitespace-nowrap px-4 py-2.5 text-left text-[13px] font-bold text-ink hover:bg-fill disabled:opacity-50";
-  function run(fn: (key: string) => void) {
-    actions.onToggleMenu(null);
-    fn(bookKey);
-  }
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => actions.onToggleMenu(open ? null : bookKey)}
-        disabled={busy}
-        aria-label="더보기"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-ink transition-colors hover:bg-neutral-300 disabled:opacity-50"
-      >
-        {busy ? "…" : <KebabIcon size={16} />}
-      </button>
-      {open && (
-        <>
-          {/* 바깥을 누르면 닫힘 */}
-          <div className="fixed inset-0 z-10" aria-hidden onClick={() => actions.onToggleMenu(null)} />
-          <div
-            role="menu"
-            className={`absolute top-9 z-20 overflow-hidden rounded-xl border-bold border-line bg-paper-pure shadow-[0_2px_10px_rgba(0,0,0,0.15)] ${
-              align === "left" ? "left-0" : "right-0"
-            }`}
-          >
-            <button type="button" role="menuitem" className={itemCls} onClick={() => run(actions.onEdit)}>
-              수정
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className={`${itemCls} border-t border-neutral-200`}
-              onClick={() => run(actions.onReopen)}
-            >
-              읽는 중으로 되돌리기
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className={`${itemCls} gap-1.5 border-t border-neutral-200 text-red-600`}
-              onClick={() => run(actions.onDelete)}
-            >
-              <TrashIcon size={14} />
-              삭제
-            </button>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 /** 리스트 뷰: 홈 '나의 리뷰'과 동일한 카드 형태. */
 function ReviewList({
   books,
-  actions,
+  buildHref,
 }: {
   books: ShelfEntry[];
-  /** 있으면 카드 오른쪽 위에 더보기(수정·되돌리기·삭제) 메뉴 */
-  actions?: CompletedActions;
+  /** 있으면 카드를 눌러 상세(리뷰 수정·삭제)로 이동 */
+  buildHref?: (key: string) => string;
 }) {
   return (
     <div className="flex flex-col gap-4">
       {books.map((book) => {
         const review = reviewText(book.oneLineNote);
         return (
-          <div key={book.key} className="rounded-card bg-surface p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-base font-bold text-ink">{book.title}</p>
-              {actions && <CompletedMenu bookKey={book.key} actions={actions} />}
-            </div>
+          <Card key={book.key} href={buildHref?.(book.key)}>
+            <p className="text-base font-bold text-ink">{book.title}</p>
             <p className="mt-1 text-sm text-muted">
               완독일 {book.endDate ?? "-"}
               {book.rating != null && <Stars rating={book.rating} />}
@@ -282,10 +197,22 @@ function ReviewList({
                 ))}
               </div>
             )}
-          </div>
+          </Card>
         );
       })}
     </div>
+  );
+}
+
+/** 리뷰 카드 껍데기: href가 있으면 링크로 감싼다. */
+function Card({ href, children }: { href?: string; children: ReactNode }) {
+  const cls = "block rounded-card bg-surface p-5";
+  return href ? (
+    <Link href={href} className={`${cls} transition-colors hover:bg-fill`}>
+      {children}
+    </Link>
+  ) : (
+    <div className={cls}>{children}</div>
   );
 }
 
@@ -366,26 +293,18 @@ function ReadingBookCard({
 function CoverGrid({
   books,
   buildHref,
-  actions,
 }: {
   books: ShelfEntry[];
   buildHref?: (key: string) => string;
-  /** 있으면 표지 아래에 더보기(수정·되돌리기·삭제) 메뉴 */
-  actions?: CompletedActions;
 }) {
   return (
     <div className="grid grid-cols-3 gap-3">
-      {books.map((book, i) => {
+      {books.map((book) => {
         const href = buildHref?.(book.key);
         const cover = <Cover book={book} />;
         return (
           <div key={book.key} className="flex flex-col gap-2">
             {href ? <Link href={href}>{cover}</Link> : cover}
-            {actions && (
-              <div className="flex justify-end">
-                <CompletedMenu bookKey={book.key} actions={actions} align={i % 3 === 0 ? "left" : "right"} />
-              </div>
-            )}
           </div>
         );
       })}
@@ -452,17 +371,14 @@ export default function ShelfPage() {
   const [tab, setTabState] = useState<ShelfTab>(() => readShelfQuery().tab);
   // 완독책 보기 모드: 표지(그리드) / 리스트(나의 리뷰)
   const [completedView, setCompletedViewState] = useState<CompletedView>(() => readShelfQuery().view);
-  const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
 
   // 탭/보기를 바꾸면 URL도 바꿔 둔다(history는 쌓지 않음).
   function setTab(next: ShelfTab) {
     setTabState(next);
-    setOpenMenuKey(null);
     router.replace(shelfHref(next, completedView), { scroll: false });
   }
   function setCompletedView(next: CompletedView) {
     setCompletedViewState(next);
-    setOpenMenuKey(null);
     router.replace(shelfHref(tab, next), { scroll: false });
   }
 
@@ -535,38 +451,6 @@ export default function ShelfPage() {
     }
   }
 
-  // 완독 삭제 → 기록(리뷰 포함) 삭제. 되돌릴 수 없으니 확인을 받는다.
-  async function handleDeleteCompleted(key: string) {
-    if (!window.confirm("완독한 책을 삭제할까요?\n남긴 리뷰와 고른 단어도 함께 지워져요.")) return;
-    setCancelingKey(key);
-    setActionError(null);
-    try {
-      await apiClient.cancelReadingRecord(Number(key));
-      setCompleted((prev) => prev.filter((b) => b.key !== key));
-    } catch (e) {
-      setActionError(e instanceof Error ? e.message : "삭제에 실패했어요.");
-    } finally {
-      setCancelingKey(null);
-    }
-  }
-
-  // 완독 → 읽는 중으로 되돌리기(실수로 완독한 경우). 리뷰 값은 서버에 남고 완독일만 비워진다.
-  async function handleReopenCompleted(key: string) {
-    if (!window.confirm("이 책을 읽는 중으로 되돌릴까요?\n남긴 리뷰는 다시 완독할 때 불러와요.")) return;
-    setCancelingKey(key);
-    setActionError(null);
-    try {
-      const updated = await apiClient.reopenReadingRecord(Number(key));
-      setCompleted((prev) => prev.filter((b) => b.key !== key));
-      setReading((prev) => [toShelfEntry(updated), ...prev]);
-      setTab("독서중");
-    } catch (e) {
-      setActionError(e instanceof Error ? e.message : "읽는 중으로 되돌리지 못했어요.");
-    } finally {
-      setCancelingKey(null);
-    }
-  }
-
   // 담아둔책 삭제 → 위시리스트 기록 삭제. 성공하면 담아둔책 목록에서 제거한다.
   async function handleCancelWishlist(key: string) {
     if (!window.confirm("이 책을 삭제할까요?")) return;
@@ -583,16 +467,6 @@ export default function ShelfPage() {
   }
 
   if (!ready) return null;
-
-  const completedActions: CompletedActions = {
-    // 수정: 완독 리뷰 수정 화면(별점·완독일·감상 태그·한줄평). 저장 후 완독 탭으로 돌아온다.
-    onEdit: (key) => router.push(`/records/${key}/review`),
-    onReopen: handleReopenCompleted,
-    onDelete: handleDeleteCompleted,
-    busyKey: cancelingKey,
-    openMenuKey,
-    onToggleMenu: setOpenMenuKey,
-  };
 
   const activeBooks =
     tab === "완독책" ? completed : tab === "독서중" ? reading : wishlist;
@@ -693,13 +567,9 @@ export default function ShelfPage() {
                   ))}
                 </div>
                 {completedView === "리스트" ? (
-                  <ReviewList books={completed} actions={completedActions} />
+                  <ReviewList books={completed} buildHref={(key) => `/records/${key}/review`} />
                 ) : (
-                  <CoverGrid
-                    books={completed}
-                    buildHref={(key) => `/records/${key}/review`}
-                    actions={completedActions}
-                  />
+                  <CoverGrid books={completed} buildHref={(key) => `/records/${key}/review`} />
                 )}
               </>
             )}
