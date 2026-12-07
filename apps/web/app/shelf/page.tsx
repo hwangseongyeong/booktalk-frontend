@@ -332,7 +332,7 @@ function ShelfEmptyState({ tab }: { tab: ShelfTab }) {
   );
 }
 
-/** 독서중 카드: 표지 + 제목/저자 + '다 읽었어요' / 휴지통. */
+/** 독서중 카드: 표지 + 제목/저자 + '완독하기' / 휴지통. */
 function ReadingBookCard({
   book,
   onDelete,
@@ -354,7 +354,7 @@ function ReadingBookCard({
       </div>
       <div className="flex items-center gap-1">
         <Link href={completeHref} className={GRAY_PILL}>
-          다 읽었어요
+          완독하기
         </Link>
         <TrashButton onClick={onDelete} busy={deleting} />
       </div>
