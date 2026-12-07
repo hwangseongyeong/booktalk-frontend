@@ -2,7 +2,7 @@
 
 /**
  * 알림 목록. 지금은 함께 북톡(모임 채팅)에 다른 사람이 올린 메시지만 쌓인다.
- * 알림을 누르면 모달로 내용을 보여주고(읽음 처리), 모달에서 채팅방으로 갈 수 있다.
+ * 알림을 누르면 모달로 알림 문구를 보여주고(읽음 처리, 채팅 내용은 보여주지 않음), 모달에서 채팅방으로 갈 수 있다.
  */
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -159,9 +159,9 @@ export default function NotificationsPage() {
                 ×
               </button>
             </div>
-            <p className="mt-4 text-sm font-bold text-ink">{opened.actorNickname ?? "멤버"}</p>
-            <p className="mt-1.5 min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words rounded-2xl bg-[#F5F5F5] px-4 py-3 text-sm leading-relaxed text-ink">
-              {opened.content || "(내용 없음)"}
+            {/* 채팅 내용은 보여주지 않고 알림 문구만(내용은 채팅방에서 확인) */}
+            <p className="mt-4 rounded-2xl bg-[#F5F5F5] px-4 py-3 text-sm leading-relaxed text-ink">
+              <span className="font-bold">{opened.actorNickname ?? "멤버"}</span>님이 함께 읽기에 글을 올렸어요
             </p>
             <p className="mt-2 text-right text-[11px] text-muted">{fullTime(opened.createdAt)}</p>
             <div className="mt-5 flex gap-2">
