@@ -377,7 +377,8 @@ export default function MeetingChatPage() {
   }
 
   // 길게 누르기(0.5초). 손가락이 움직이면(스크롤) 취소. 데스크톱은 우클릭(contextmenu)으로도 연다.
-  function longPressHandlers(m: MeetingChatMessage) {
+  // 내 메시지 → 복사·삭제 메뉴, 다른 사람 메시지 → 리액션 이모지(카카오톡처럼).
+  function longPressHandlers(onFire: () => void) {
     const cancel = () => {
       if (pressTimer.current) clearTimeout(pressTimer.current);
       pressTimer.current = null;
@@ -388,8 +389,7 @@ export default function MeetingChatPage() {
         cancel();
         pressTimer.current = setTimeout(() => {
           pressFired.current = true;
-          setReactingTo(null);
-          setActionFor(m);
+          onFire();
         }, 500);
       },
       onPointerUp: cancel,
@@ -402,8 +402,7 @@ export default function MeetingChatPage() {
         e.preventDefault();
         cancel();
         pressFired.current = true;
-        setReactingTo(null);
-        setActionFor(m);
+        onFire();
       },
       // 길게 누른 직후의 클릭(사진 크게 보기 등)은 막는다
       onClickCapture: (e: React.MouseEvent) => {
@@ -818,7 +817,10 @@ export default function MeetingChatPage() {
                         <span className="mb-0.5 shrink-0 text-[10px] text-gray-400">{formatTime(m.createdAt)}</span>
                       )}
                       <div
-                        {...longPressHandlers(m)}
+                        {...longPressHandlers(() => {
+                          setReactingTo(null);
+                          setActionFor(m);
+                        })}
                         className="flex max-w-[74%] select-none flex-col items-end gap-1 [-webkit-touch-callout:none]"
                       >
                         <AttachmentBlock m={m} mine />
@@ -853,7 +855,14 @@ export default function MeetingChatPage() {
                         <p className="mb-1 ml-1 text-xs font-medium text-gray-500">{m.senderNickname}</p>
                       )}
                       <div className="relative flex items-end gap-1.5">
-                        <div className="flex max-w-[74%] flex-col gap-1">
+                        {/* 길게 누르면 리액션 이모지 선택(카카오톡처럼) */}
+                        <div
+                          {...longPressHandlers(() => {
+                            setActionFor(null);
+                            setReactingTo(m.id);
+                          })}
+                          className="flex max-w-[74%] select-none flex-col gap-1 [-webkit-touch-callout:none]"
+                        >
                           <AttachmentBlock m={m} mine={false} />
                           {m.content && (
                             <p
@@ -865,15 +874,6 @@ export default function MeetingChatPage() {
                             </p>
                           )}
                         </div>
-                        {/* 리액션 추가 버튼 */}
-                        <button
-                          type="button"
-                          aria-label="반응 추가"
-                          onClick={() => setReactingTo((id) => (id === m.id ? null : m.id))}
-                          className="mb-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-200/70 hover:text-gray-600"
-                        >
-                          <span aria-hidden className="text-sm">🙂</span>
-                        </button>
                         {endOfGroup && (
                           <span className="mb-0.5 shrink-0 text-[10px] text-gray-400">{formatTime(m.createdAt)}</span>
                         )}
@@ -886,7 +886,10 @@ export default function MeetingChatPage() {
                                 <button
                                   key={emoji}
                                   type="button"
-                                  onClick={() => handleReact(m.id, emoji)}
+                                  onClick={() => {
+                                    setReactingTo(null); // 고르면 닫기(카카오톡처럼)
+                                    handleReact(m.id, emoji);
+                                  }}
                                   className={`flex h-8 w-8 items-center justify-center rounded-full text-lg transition-colors hover:bg-gray-100 ${
                                     picked ? "bg-gray-100" : ""
                                   }`}
