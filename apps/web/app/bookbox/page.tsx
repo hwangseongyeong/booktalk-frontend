@@ -16,9 +16,7 @@ import {
   ShelfView,
   StackView,
   THEMES,
-  toColorTheme,
   toShelfEntry,
-  type ColorTheme,
   type ShelfEntry,
   type ViewMode,
 } from "../../components/bookbox/shelf";
@@ -104,7 +102,6 @@ export default function BookBoxPage() {
   // 12/03 회의: 기본은 연간(한 달에 책을 많이 읽지 않으니)
   const [granularity, setGranularity] = useState<Granularity>("연간");
   const [viewMode, setViewMode] = useState<ViewMode>("가로");
-  const [colorTheme, setColorTheme] = useState<ColorTheme>("모노톤");
   const [sharing, setSharing] = useState(false);
   const [headlineChoice, setHeadlineChoice] = useHeadlineChoice();
   const [editingHeadline, setEditingHeadline] = useState(false);
@@ -163,8 +160,8 @@ export default function BookBoxPage() {
 
   if (!ready) return null;
 
-  // '컬러'가 없어졌으므로 모르는 값은 모노톤으로 되돌린다.
-  const theme = THEMES[toColorTheme(colorTheme)];
+  // 색감 선택은 없애고 실사(책등·표지 사진)로 고정한다.
+  const theme = THEMES["실사"];
   const periodLabel = granularity === "연간" ? `${year}년` : `${year}년 ${month}월`;
   const headlineVars = { name: nickname || "나", period: periodLabel, count: books.length };
   const headline = renderHeadline(headlineChoice, headlineVars);
@@ -265,7 +262,8 @@ export default function BookBoxPage() {
           <ChevronRightIcon size={20} />
         </button>
       </div>
-      <div className="mt-2">
+      {/* 연간/월간(왼쪽) + 쌓기 방식(오른쪽, 내 책장 꾸미기 탭만) — 한 줄 (좁으면 가로 스크롤) */}
+      <div className="mt-2 flex justify-between gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <Segmented
           label="기간"
           value={granularity}
@@ -275,34 +273,22 @@ export default function BookBoxPage() {
           ]}
           onChange={setGranularity}
         />
+        {tab === "디자인" && (
+          <Segmented
+            label="쌓기"
+            value={viewMode}
+            options={[
+              { value: "가로", label: "가로쌓기" },
+              { value: "세로", label: "세로쌓기" },
+              { value: "펼치기", label: "펼치기" },
+            ]}
+            onChange={setViewMode}
+          />
+        )}
       </div>
 
       {tab === "디자인" ? (
         <>
-          {/* 색감(왼쪽) + 쌓기 방식(오른쪽) — 한 줄 (좁으면 가로 스크롤) */}
-          <div className="mt-4 flex justify-between gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <Segmented
-              label="색감"
-              value={colorTheme}
-              options={[
-                { value: "모노톤", label: "모노톤" },
-                { value: "파스텔", label: "파스텔" },
-                { value: "실사", label: "실사" },
-              ]}
-              onChange={setColorTheme}
-            />
-            <Segmented
-              label="쌓기"
-              value={viewMode}
-              options={[
-                { value: "가로", label: "가로쌓기" },
-                { value: "세로", label: "세로쌓기" },
-                { value: "펼치기", label: "펼치기" },
-              ]}
-              onChange={setViewMode}
-            />
-          </div>
-
           {/* 책장 문구 + 문구 바꾸기 (12/01 요청) */}
           {!loading && !loadError && (
             <div className="mt-6 flex items-end justify-between gap-3">
