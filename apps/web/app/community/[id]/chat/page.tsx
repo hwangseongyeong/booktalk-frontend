@@ -778,10 +778,10 @@ export default function MeetingChatPage() {
                     key={r.emoji}
                     type="button"
                     onClick={() => handleReact(m.id, r.emoji)}
-                    className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors ${
+                    className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs transition-colors ${
                       r.mine
-                        ? "border-gray-900/70 bg-gray-900/[0.06] text-gray-900"
-                        : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                        ? "bg-gray-900/10 font-medium text-gray-900"
+                        : "bg-white text-gray-600 hover:bg-gray-50"
                     }`}
                   >
                     <span aria-hidden>{r.emoji}</span>
