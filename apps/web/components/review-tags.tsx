@@ -13,6 +13,7 @@ export const EMOTIONS = [
   "신비로운", "사랑스러운", "초현실적인", "엉뚱하고 기발한", "실용적인",
   "도전적인", "역사적인", "몰입되는", "웅장한", "생각하게 하는",
   "통찰력 있는", "독창적인", "강렬한", "긴장감 있는", "미스터리한",
+  "담담한", "당혹스러운", "진부한",
 ];
 export const MOODS: string[] = [];
 export const FEELINGS = [...EMOTIONS, ...MOODS];
@@ -39,7 +40,7 @@ export function toggleFeeling(setter: React.Dispatch<React.SetStateAction<string
 
 /**
  * 감상 태그 칩 섹션(최대 3개 다중 선택).
- * 12/01 요청: 소제목(감정·분위기) 없이 "어떤 느낌이 남았나요?!" 안내만 두고, 25개를 4열 그리드로 모두 노출.
+ * 12/01 요청: 소제목(감정·분위기) 없이 "어떤 느낌이 남았나요?!" 안내만 두고, 28개를 4열 그리드로 모두 노출.
  * 선택된 칩은 검정 대신 노란색(point).
  */
 export function WordSection({
