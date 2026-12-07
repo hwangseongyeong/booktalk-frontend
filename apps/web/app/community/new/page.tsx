@@ -166,7 +166,7 @@ export default function CreateMeetingPage() {
       <section className="mt-7">
         <h2 className="text-base font-bold text-gray-900">함께 읽을 첫 책</h2>
         <button
-          onClick={() => setPickerOpen((v) => !v)}
+          onClick={() => setPickerOpen(true)}
           className="mt-3 flex w-full items-center gap-4 rounded-3xl border-2 border-dashed border-gray-300 px-5 py-2.5 text-left"
         >
           {book ? (
@@ -191,61 +191,86 @@ export default function CreateMeetingPage() {
           )}
         </button>
 
+        {/* 첫 책 검색: 화면 아래에 펼치면 스크롤해야 보여서 가운데 모달로 띄운다 */}
         {pickerOpen && (
-          <div className="mt-3 rounded-3xl border border-gray-200 bg-gray-50 p-4">
-            <form onSubmit={handleSearch} className="flex gap-2">
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="제목, 저자로 검색"
-                className="min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-gray-900"
-              />
-              <button
-                type="button"
-                onClick={handleSearch}
-                className="shrink-0 rounded-full bg-neutral-200 px-5 py-2.5 text-sm font-bold text-gray-900 hover:bg-neutral-300"
-              >
-                검색
-              </button>
-            </form>
-
-            {searching && <p className="mt-4 px-1 text-center text-sm text-gray-400">불러오는 중...</p>}
-            {searchError && <p className="mt-4 px-1 text-center text-sm text-red-600">{searchError}</p>}
-
-            {!searching && !searchError && results.length === 0 && (
-              <div className="flex flex-col items-center py-8 text-center text-gray-400">
-                <BooksStackIcon />
-                <p className="mt-4 text-base font-bold text-gray-700">어떤 책을 함께 읽을까요?</p>
-                <p className="mt-1 text-sm leading-relaxed">
-                  제목이나 지은이 이름으로
-                  <br />
-                  책을 찾아보세요
-                </p>
+          <div
+            className="fixed inset-0 z-[60] flex items-start justify-center bg-black/60 px-5 pt-[10vh]"
+            onClick={() => setPickerOpen(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal
+              aria-label="함께 읽을 첫 책 검색"
+              className="flex max-h-[80vh] w-full max-w-md flex-col rounded-3xl bg-white p-5"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.key === "Escape" && setPickerOpen(false)}
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-bold text-gray-900">함께 읽을 첫 책</h2>
+                <button
+                  type="button"
+                  aria-label="닫기"
+                  onClick={() => setPickerOpen(false)}
+                  className="-mr-1 p-1 text-2xl leading-none text-gray-500"
+                >
+                  ×
+                </button>
               </div>
-            )}
+              <form onSubmit={handleSearch} className="flex gap-2">
+                <input
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="제목, 저자로 검색"
+                  className="min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-gray-900"
+                />
+                <button
+                  type="button"
+                  onClick={handleSearch}
+                  className="shrink-0 rounded-full bg-neutral-200 px-5 py-2.5 text-sm font-bold text-gray-900 hover:bg-neutral-300"
+                >
+                  검색
+                </button>
+              </form>
 
-            {!searching && results.length > 0 && (
-              <ul className="mt-3 flex max-h-64 flex-col gap-2 overflow-y-auto">
-                {results.map((item) => (
-                  <li key={`${item.source}-${item.id ?? item.isbn ?? item.title}`}>
-                    <button
-                      onClick={() => pickBook(item)}
-                      className="flex w-full items-center gap-3 rounded-xl bg-white p-2.5 text-left hover:bg-gray-100"
-                    >
-                      <MeetingCover
-                        title={item.title}
-                        coverImageUrl={item.coverImageUrl}
-                        className="h-12 w-9"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-gray-900">{item.title}</p>
-                        <p className="truncate text-xs text-gray-400">{item.author ?? "저자 미상"}</p>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+              {searching && <p className="mt-4 px-1 text-center text-sm text-gray-400">불러오는 중...</p>}
+              {searchError && <p className="mt-4 px-1 text-center text-sm text-red-600">{searchError}</p>}
+
+              {!searching && !searchError && results.length === 0 && (
+                <div className="flex flex-col items-center py-8 text-center text-gray-400">
+                  <BooksStackIcon />
+                  <p className="mt-4 text-base font-bold text-gray-700">어떤 책을 함께 읽을까요?</p>
+                  <p className="mt-1 text-sm leading-relaxed">
+                    제목이나 지은이 이름으로
+                    <br />
+                    책을 찾아보세요
+                  </p>
+                </div>
+              )}
+
+              {!searching && results.length > 0 && (
+                <ul className="mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+                  {results.map((item) => (
+                    <li key={`${item.source}-${item.id ?? item.isbn ?? item.title}`}>
+                      <button
+                        onClick={() => pickBook(item)}
+                        className="flex w-full items-center gap-3 rounded-xl bg-gray-50 p-2.5 text-left hover:bg-gray-100"
+                      >
+                        <MeetingCover
+                          title={item.title}
+                          coverImageUrl={item.coverImageUrl}
+                          className="h-12 w-9"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-gray-900">{item.title}</p>
+                          <p className="truncate text-xs text-gray-400">{item.author ?? "저자 미상"}</p>
+                        </div>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         )}
       </section>
