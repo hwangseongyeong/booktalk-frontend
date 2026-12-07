@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 북박스 — 내 책장 꾸미기(디자인) / 리딩 데이터(통계).
+ * 북박스 — 내 책장(디자인) / 리딩 데이터(통계).
  * 디자인: 북박스.svg (토글은 '알약 토글 · 연도 옆 배치' 시안, 책장 배경 #FBFAF7).
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -247,7 +247,7 @@ export default function BookBoxPage() {
               tab === t ? "border-b-2 border-ink text-ink" : "text-muted"
             }`}
           >
-            {t === "디자인" ? "내 책장 꾸미기" : "리딩 데이터"}
+            {t === "디자인" ? "내 책장" : "리딩 데이터"}
           </button>
         ))}
       </div>
@@ -262,7 +262,7 @@ export default function BookBoxPage() {
           <ChevronRightIcon size={20} />
         </button>
       </div>
-      {/* 연간/월간(왼쪽) + 쌓기 방식(오른쪽, 내 책장 꾸미기 탭만) — 한 줄 (좁으면 가로 스크롤) */}
+      {/* 연간/월간(왼쪽) + 쌓기 방식(오른쪽, 내 책장 탭만) — 한 줄 (좁으면 가로 스크롤) */}
       <div className="mt-2 flex justify-between gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <Segmented
           label="기간"
