@@ -141,7 +141,7 @@ export default function CreateMeetingPage() {
 
       {/* 모임 이름 */}
       <section className="mt-8">
-        <h2 className="text-base font-bold text-gray-900">책 모임 이름</h2>
+        <h2 className="text-base font-bold text-gray-900">모임 이름</h2>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -152,7 +152,7 @@ export default function CreateMeetingPage() {
 
       {/* 모임 소개 */}
       <section className="mt-7">
-        <h2 className="text-base font-bold text-gray-900">책 모임 소개</h2>
+        <h2 className="text-base font-bold text-gray-900">모임 소개</h2>
         <textarea
           value={intro}
           onChange={(e) => setIntro(e.target.value)}
