@@ -242,14 +242,14 @@ export default function ReviewPage() {
             <button
               onClick={handleSave}
               disabled={!canSubmit || deleting}
-              className="shrink-0 rounded-full border border-gray-900 bg-point px-6 py-4 text-base font-bold text-gray-900 transition hover:brightness-95 disabled:opacity-40"
+              className="shrink-0 rounded-full border border-gray-900 bg-point h-11 px-6 text-sm font-bold text-gray-900 transition hover:brightness-95 disabled:opacity-40"
             >
               {submitting ? "저장 중..." : "수정"}
             </button>
             <button
               onClick={handleDelete}
               disabled={submitting || deleting}
-              className="shrink-0 rounded-full border border-gray-900 px-6 py-4 text-base font-bold text-gray-900 transition hover:bg-gray-50 disabled:opacity-40"
+              className="shrink-0 rounded-full border border-gray-900 h-11 px-6 text-sm font-bold text-gray-900 transition hover:bg-gray-50 disabled:opacity-40"
             >
               {deleting ? "삭제 중..." : "삭제"}
             </button>
