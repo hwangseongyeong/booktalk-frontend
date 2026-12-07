@@ -158,8 +158,7 @@ export default function CreateMeetingPage() {
           value={intro}
           onChange={(e) => setIntro(e.target.value)}
           placeholder="예: 한 장씩 읽고 문장을 나눠요"
-          rows={4}
-          className="mt-3 w-full resize-none rounded-3xl border border-gray-300 bg-white px-5 py-4 text-base outline-none placeholder:text-gray-400 focus:border-gray-900"
+          className="mt-3 h-[87px] w-full resize-none rounded-3xl border border-gray-300 bg-white px-5 py-4 text-base outline-none placeholder:text-gray-400 focus:border-gray-900"
         />
       </section>
 
@@ -168,14 +167,14 @@ export default function CreateMeetingPage() {
         <h2 className="text-base font-bold text-gray-900">함께 읽을 첫 책</h2>
         <button
           onClick={() => setPickerOpen((v) => !v)}
-          className="mt-3 flex w-full items-center gap-4 rounded-3xl border-2 border-dashed border-gray-300 px-5 py-5 text-left"
+          className="mt-3 flex w-full items-center gap-4 rounded-3xl border-2 border-dashed border-gray-300 px-5 py-2.5 text-left"
         >
           {book ? (
             <>
               <MeetingCover
                 title={book.title}
                 coverImageUrl={book.coverImageUrl}
-                className="h-16 w-12"
+                className="h-12 w-9"
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-base font-bold text-gray-900">{book.title}</p>
@@ -184,9 +183,9 @@ export default function CreateMeetingPage() {
               <span className="shrink-0 text-sm font-medium text-gray-400">변경</span>
             </>
           ) : (
-            <span className="relative flex h-16 w-12 items-center justify-center rounded-md border border-gray-300 text-2xl text-gray-400">
+            <span className="relative flex h-12 w-9 items-center justify-center rounded-md border border-gray-300 text-xl text-gray-400">
               {/* 책갈피 */}
-              <span className="absolute left-1/2 top-0 h-3 w-2.5 -translate-x-1/2 bg-point" aria-hidden />
+              <span className="absolute left-1/2 top-0 h-2.5 w-2 -translate-x-1/2 bg-point" aria-hidden />
               +
             </span>
           )}
