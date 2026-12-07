@@ -461,6 +461,13 @@ export default function MeetingChatPage() {
     if (last) markMessagesSeen(meetingId, last.id);
   }, [messages, meetingId]);
 
+  // 채팅방을 보고 있으면 이 모임 알림은 읽은 것으로 처리한다(들어올 때 + 보는 중 새 메시지가 올 때).
+  const lastSeenId = messages[messages.length - 1]?.id;
+  useEffect(() => {
+    if (!ready || error) return;
+    apiClient.markMeetingNotificationsRead(meetingId).catch(() => {});
+  }, [ready, error, meetingId, lastSeenId]);
+
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;

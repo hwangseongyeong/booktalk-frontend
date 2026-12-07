@@ -5,7 +5,8 @@
  * 디자인: 아이콘 아래 작은 라벨(#757272 회색), 알림·책등록 아이콘은 같은 높이(28px).
  */
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { apiClient, authStorage } from "@booktalk/api-client";
 import { BellIcon } from "./icons";
 
 /** 헤더 아이콘 공통 높이 — 알림/책등록/공유 아이콘 크기를 맞춘다. */
@@ -50,13 +51,51 @@ export function HeaderAction({
   );
 }
 
-/** 알림(준비 중) + 책등록 — 탭 화면 공통 헤더 아이콘 묶음. */
+/**
+ * 안 읽은 알림 개수. 화면에 들어올 때와 앱/탭으로 돌아올 때 다시 읽는다.
+ * 로그인 전이거나 실패하면 0(배지 숨김).
+ */
+function useUnreadNotificationCount() {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    function load() {
+      if (!authStorage.getAccessToken()) return;
+      apiClient
+        .getUnreadNotificationCount()
+        .then((r) => {
+          if (!cancelled) setCount(r.unreadCount);
+        })
+        .catch(() => {});
+    }
+    load();
+    const onVisible = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+  return count;
+}
+
+/** 알림 + 책등록 — 탭 화면 공통 헤더 아이콘 묶음. 알림에는 안 읽은 개수 배지. */
 export function NotifyAndAddBookActions() {
+  const unread = useUnreadNotificationCount();
   return (
     <>
-      {/* 알림 화면은 준비 중 — 디자인상 자리만 둔다 */}
-      <HeaderAction label="알림">
-        <BellIcon size={HEADER_ICON_SIZE} />
+      <HeaderAction label="알림" href="/notifications">
+        <span className="relative inline-flex">
+          <BellIcon size={HEADER_ICON_SIZE} />
+          {unread > 0 && (
+            <span
+              aria-label={`안 읽은 알림 ${unread}개`}
+              className="absolute -right-1.5 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+            >
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )}
+        </span>
       </HeaderAction>
       <HeaderAction label="책등록" href="/books">
         {/* eslint-disable-next-line @next/next/no-img-element */}

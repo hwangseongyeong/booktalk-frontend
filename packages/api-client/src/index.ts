@@ -233,6 +233,24 @@ export type MeetingChatMessage = {
 /** TEXT 일반 / BOOK_CHANGE 다음 책 정함 / HOST_CHANGE 모임장 넘김 / MEETING_CLOSE 모임 끝냄 (뒤의 셋은 시스템 메시지) */
 export type MeetingChatMessageType = "TEXT" | "BOOK_CHANGE" | "HOST_CHANGE" | "MEETING_CLOSE";
 
+/** 알림(지금은 함께 북톡 채팅의 다른 사람 메시지만). 모임 이름·보낸 사람·내용은 알림 시점 스냅샷 */
+export type AppNotification = {
+  id: number;
+  type: "CHAT_MESSAGE" | string;
+  meetingId: number | null;
+  messageId: number | null;
+  meetingName: string | null;
+  actorNickname: string | null;
+  content: string | null;
+  createdAt: string;
+  read: boolean;
+};
+
+export type NotificationList = {
+  items: AppNotification[];
+  unreadCount: number;
+};
+
 export type CreateMeetingPayload = {
   readingMode: ReadingMode;
   bookId: number;
@@ -786,6 +804,24 @@ export const apiClient = {
   /** 내 메시지 삭제(보낸 사람만). 다른 참여자에게는 WebSocket DELETE 이벤트로 전달된다 */
   deleteMeetingMessage: (id: number, messageId: number) =>
     request<void>(`/meetings/${id}/messages/${messageId}`, { method: "DELETE" }),
+
+  // ---------- 알림 ----------
+  /** 내 알림 목록(최신 50개) + 안 읽은 개수 */
+  getNotifications: () => request<NotificationList>("/notifications"),
+
+  /** 안 읽은 알림 개수(헤더 배지) */
+  getUnreadNotificationCount: () => request<{ unreadCount: number }>("/notifications/unread-count"),
+
+  /** 알림 하나 읽음 */
+  markNotificationRead: (id: number) =>
+    request<AppNotification>(`/notifications/${id}/read`, { method: "POST" }),
+
+  /** 모두 읽음 */
+  markAllNotificationsRead: () => request<void>("/notifications/read-all", { method: "POST" }),
+
+  /** 모임 알림 읽음(채팅방에 들어갔을 때) */
+  markMeetingNotificationsRead: (meetingId: number) =>
+    request<void>(`/notifications/meetings/${meetingId}/read`, { method: "POST" }),
 
   // ---------- 어드민 (ADMIN 역할 전용. 비-관리자는 403) ----------
   getAdminMetrics: () => request<AdminMetrics>("/admin/metrics"),
