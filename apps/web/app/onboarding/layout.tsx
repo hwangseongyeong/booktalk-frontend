@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { apiClient } from "@booktalk/api-client";
 import { useRequireAuth } from "../../lib/useRequireAuth";
+import { takeReturnTo } from "../../lib/returnTo";
 
 /**
  * 온보딩 화면 가드.
@@ -25,7 +26,7 @@ export default function OnboardingLayout({ children }: { children: ReactNode }) 
       .then((me) => {
         if (cancelled) return;
         if (me.onboardingCompleted) {
-          router.replace("/");
+          router.replace(takeReturnTo() ?? "/");
         } else {
           setChecked(true);
         }

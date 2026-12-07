@@ -6,6 +6,7 @@ import { apiClient } from "@booktalk/api-client";
 import { OnboardingScaffold } from "../../../components/onboarding-scaffold";
 import { TextField } from "../../../components/ui";
 import { clearDraft, getDraft, setDraft } from "../../../lib/onboarding";
+import { takeReturnTo } from "../../../lib/returnTo";
 
 const MIN = 2;
 const MAX = 12;
@@ -42,7 +43,8 @@ export default function NicknamePage() {
       await apiClient.updateMyProfile({ nickname: trimmed });
       await apiClient.completeOnboarding();
       clearDraft();
-      router.replace("/");
+      // 초대 링크 등으로 들어와 가입한 경우 그 화면으로 돌려보낸다(없으면 홈).
+      router.replace(takeReturnTo() ?? "/");
     } catch (e) {
       setError(e instanceof Error ? e.message : "잠시 후 다시 시도해주세요.");
       setSaving(false);
