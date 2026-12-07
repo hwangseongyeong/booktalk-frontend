@@ -198,7 +198,7 @@ export default function HomePage() {
                         모바일에서도 위아래로 쌓이지 않게 한 줄(nowrap)로 두고, 폭을 나눠 글자·여백을 줄였다. */}
                     <div className="mt-auto flex gap-1.5 pt-4">
                       <Link
-                        href={`/community/record?bookId=${record.book.id}`}
+                        href={`/community/record?bookId=${record.book.id}&from=home`}
                         className={`${THIN_PILL} min-w-0 flex-1 whitespace-nowrap bg-point px-2 py-2 !text-[13px] sm:flex-none sm:px-5 sm:!text-sm`}
                       >
                         기록하기
@@ -220,7 +220,7 @@ export default function HomePage() {
 
       {/* 혼자 북톡 유도 배너 (추후 광고 영역) */}
       <Link
-        href="/community/record"
+        href="/community/record?from=home"
         className="mt-6 flex items-center gap-4 rounded-card bg-surface p-5"
       >
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-ink bg-paper-pure text-ink">

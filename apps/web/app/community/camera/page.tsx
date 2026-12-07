@@ -28,6 +28,8 @@ function CameraCaptureInner() {
   const searchParams = useSearchParams();
   // 혼자 북톡 '수정'에서 사진을 바꾸러 온 경우의 기록 id. 이때는 책 선택 없이 사진만 찍어 수정 화면으로 돌아간다.
   const editId = Number(searchParams.get("edit")) || null;
+  // 기록 화면으로 돌아갈 때 '어디서 들어왔는지'(from=home)를 그대로 넘긴다
+  const fromQuery = searchParams.get("from") === "home" ? "&from=home" : "";
   // 어디에 남길지(책). 읽는 중인 책에서 고른다. null = 책 없이
   const [books, setBooks] = useState<Book[]>([]);
   const [bookId, setBookId] = useState<number | null>(() => {
@@ -201,7 +203,7 @@ function CameraCaptureInner() {
         return;
       }
       const bookQuery = `&bookId=${bookId ?? "none"}`;
-      router.push(`/community/record?image=${encodeURIComponent(url)}${bookQuery}`);
+      router.push(`/community/record?image=${encodeURIComponent(url)}${bookQuery}${fromQuery}`);
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : "업로드에 실패했어요.");
       setPhase("captured");
@@ -346,7 +348,7 @@ function CameraCaptureInner() {
                 <button
                   onClick={() => {
                     stopStream();
-                    router.push(`/community/record?bookId=${bookId ?? "none"}`);
+                    router.push(`/community/record?bookId=${bookId ?? "none"}${fromQuery}`);
                   }}
                   className="text-white/60"
                 >

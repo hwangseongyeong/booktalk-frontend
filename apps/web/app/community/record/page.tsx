@@ -30,6 +30,9 @@ function RecordWriteInner() {
   const noBookFromQuery = searchParams.get("bookId") === "none"; // 카메라에서 '책 없이'를 고른 경우
   // 혼자 북톡 상세의 '수정'으로 들어온 경우 수정할 기록 id(없으면 새 기록 작성)
   const editId = Number(searchParams.get("edit")) || null;
+  // 어디서 들어왔는지(home | 없음=혼자 북톡). 닫기(뒤로) 시 그 화면으로 돌아간다. 카메라를 다녀와도 유지.
+  const from = searchParams.get("from") === "home" ? "home" : null;
+  const fromQuery = from ? `from=${from}` : "";
   // 수정 중 임시 저장은 새 글 임시 저장과 섞이지 않게 키를 나눈다
   const draftKey = editId ? `${DRAFT_KEY}:edit:${editId}` : DRAFT_KEY;
 
@@ -153,7 +156,7 @@ function RecordWriteInner() {
       router.replace(`/community/camera?edit=${editId}`);
       return;
     }
-    router.push("/community/camera");
+    router.push(`/community/camera${fromQuery ? `?${fromQuery}` : ""}`);
   }
 
   function clearDraft() {
@@ -164,14 +167,14 @@ function RecordWriteInner() {
     }
   }
 
-  // 작성 취소 — 임시 글 버리고 목록으로
+  // 작성 취소 — 임시 글 버리고 들어온 화면으로(홈에서 왔으면 홈, 아니면 혼자 북톡)
   function handleClose() {
     clearDraft();
     if (editId) {
       backToDetail();
       return;
     }
-    router.push("/community?tab=solo");
+    router.push(from === "home" ? "/" : "/community?tab=solo");
   }
 
   // 수정 모드 종료 → 상세로(상세에서 push로 들어왔으므로 back. 직접 진입이면 상세로 replace)
