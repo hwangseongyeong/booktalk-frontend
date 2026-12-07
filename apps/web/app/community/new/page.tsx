@@ -137,12 +137,12 @@ export default function CreateMeetingPage() {
             <BellIcon />
           </button>
         </div>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-gray-900">모임 만들기</h1>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-gray-900">책 모임 만들기</h1>
       </header>
 
       {/* 모임 이름 */}
       <section className="mt-8">
-        <h2 className="text-base font-bold text-gray-900">모임 이름</h2>
+        <h2 className="text-base font-bold text-gray-900">책 모임 이름</h2>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -153,7 +153,7 @@ export default function CreateMeetingPage() {
 
       {/* 모임 소개 */}
       <section className="mt-7">
-        <h2 className="text-base font-bold text-gray-900">모임 소개</h2>
+        <h2 className="text-base font-bold text-gray-900">책 모임 소개</h2>
         <textarea
           value={intro}
           onChange={(e) => setIntro(e.target.value)}
@@ -258,7 +258,7 @@ export default function CreateMeetingPage() {
           disabled={!canSubmit}
           className="w-full rounded-full bg-point py-4 text-base font-bold text-gray-900 transition-[filter] hover:brightness-95 disabled:opacity-40"
         >
-          {submitting ? "만드는 중..." : "모임 만들기"}
+          {submitting ? "만드는 중..." : "책 모임 만들기"}
         </button>
       </div>
     </main>

@@ -436,7 +436,7 @@ function CommunityPageInner() {
       </div>
 
       {tab === "함께 북톡" ? (
-        <FloatingAction label="모임만들기" href="/community/new" />
+        <FloatingAction label="책모임만들기" href="/community/new" />
       ) : (
         <FloatingAction label="기록하기" href="/community/record" />
       )}
