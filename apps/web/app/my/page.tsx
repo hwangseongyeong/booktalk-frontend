@@ -257,9 +257,9 @@ function Stars() {
 }
 
 const NICK_MIN = 2;
-const NICK_MAX = 12;
+const NICK_MAX = 50;
 
-/** 이름(닉네임) 바꾸기 시트. 규칙은 온보딩 닉네임과 같다(2~12자). */
+/** 이름(닉네임) 바꾸기 시트. 규칙은 온보딩 닉네임과 같다(2~50자). */
 function NicknameDialog({
   current,
   onClose,

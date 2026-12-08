@@ -9,7 +9,7 @@ import { clearDraft, getDraft, setDraft } from "../../../lib/onboarding";
 import { takeReturnTo } from "../../../lib/returnTo";
 
 const MIN = 2;
-const MAX = 12;
+const MAX = 50;
 
 export default function NicknamePage() {
   const router = useRouter();
