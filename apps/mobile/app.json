@@ -3,7 +3,7 @@
     "name": "text42",
     "slug": "booktalk",
     "scheme": "booktalk",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,7 +17,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.text42.app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "책이나 문장을 촬영해 기록하고 북톡에 올리기 위해 카메라를 사용합니다.",
+        "NSPhotoLibraryUsageDescription": "앨범의 사진을 기록과 북톡에 첨부하기 위해 사진 보관함에 접근합니다."
       }
     },
     "android": {
@@ -25,7 +27,14 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE"
+      ]
     },
     "web": {
       "bundler": "metro",

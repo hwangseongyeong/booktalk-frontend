@@ -57,6 +57,13 @@ npx expo run:android               # 또는 npx expo run:ios  (로컬 빌드)
 
 > 백엔드는 이미 `POST /api/v1/auth/kakao/login/token`(accessToken 수신) 준비됨. 카카오 콘솔의 `oauth2.kakao.client-id`(REST 키)와 별개로, 모바일은 **네이티브 앱 키 + 유저정보 조회 토큰**만 쓴다.
 
+## 네이버·구글 로그인 (시스템 브라우저 + 웹 콜백 경유)
+- 구글은 앱 내 WebView 로그인을 막으므로 `expo-web-browser`(iOS ASWebAuthenticationSession / Android Custom Tab)로 연다.
+- redirect_uri는 웹 콜백 `https://text42.app/oauth/callback/<provider>`(콘솔 등록 주소를 웹과 공유). state를 `app_`로 시작하면
+  웹 `apps/web/middleware.ts`가 `booktalk://oauth/<provider>?code&state`로 302 → 앱이 code를 `/auth/<provider>/login`에 보내 JWT 발급.
+- 코드: `lib/webOAuth.ts`, 딥링크 수신 `app/oauth/[provider].tsx`. 환경변수 `EXPO_PUBLIC_NAVER_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_CLIENT_ID`.
+- 네이티브 모듈 추가이므로 OTA(`eas update`)가 아니라 **새 빌드**가 필요하다(이때 app.json `version`을 올려 runtimeVersion을 분리).
+
 ## 다음 작업(이식 순서)
 1. ✅ 카카오 로그인(네이티브 SDK) — 위 참고
 2. 핵심 화면: 서재/독서기록/책검색 (책등 SVG는 `react-native-svg`의 `SvgUri`로 렌더)

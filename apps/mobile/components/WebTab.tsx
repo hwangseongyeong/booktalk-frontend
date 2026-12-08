@@ -152,6 +152,11 @@ export default function WebTab({ path }: Props) {
         originWhitelist={["*"]}
         sharedCookiesEnabled
         domStorageEnabled
+        // 북톡 카메라(웹 getUserMedia): 앱이 이미 받은 카메라 권한을 웹 페이지에 그대로 허용(iOS 15+),
+        // 미리보기 <video>가 전체화면으로 튀지 않고 화면 안에서 재생되게 한다.
+        mediaCapturePermissionGrantType="grant"
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
         startInLoadingState
       />
       {loading ? (

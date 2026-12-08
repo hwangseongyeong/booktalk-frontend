@@ -21,7 +21,9 @@
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://api.text42.app/api/v1",
         "EXPO_PUBLIC_WEB_BASE_URL": "https://text42.app",
-        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "22927273901a8cd934b3a57a53463c16"
+        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "22927273901a8cd934b3a57a53463c16",
+        "EXPO_PUBLIC_NAVER_CLIENT_ID": "2tBdcSG9i1r7MoJdf3mk",
+        "EXPO_PUBLIC_GOOGLE_CLIENT_ID": "614370743013-760qvfti6gsgl5ue1jcupscj29dvgsg2.apps.googleusercontent.com"
       }
     },
     "production": {
@@ -33,7 +35,9 @@
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://api.text42.app/api/v1",
         "EXPO_PUBLIC_WEB_BASE_URL": "https://text42.app",
-        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "22927273901a8cd934b3a57a53463c16"
+        "EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY": "22927273901a8cd934b3a57a53463c16",
+        "EXPO_PUBLIC_NAVER_CLIENT_ID": "2tBdcSG9i1r7MoJdf3mk",
+        "EXPO_PUBLIC_GOOGLE_CLIENT_ID": "614370743013-760qvfti6gsgl5ue1jcupscj29dvgsg2.apps.googleusercontent.com"
       }
     }
   },
