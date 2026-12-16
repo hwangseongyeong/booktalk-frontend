@@ -2,15 +2,15 @@
  * 이용약관 · 개인정보처리방침 본문.
  * 원본: 구글 문서 '정책문서_이용약관, 개인정보처리방침' 초안(2026-11-30 반영).
  * 운영자 표기는 12/03 회의 결정대로 사람 이름 없이 "텍스트사이 (text42)" + 이메일만 쓴다(개인 운영이라 회사명도 아님).
- * 문의 이메일 주소는 아직 정해지지 않아 [ ]로 남겨 두었다. 확정되면 CONTACT_EMAIL만 고친다.
+ * 문의 이메일은 CONTACT_EMAIL 한 곳에서 관리한다(text42.app@gmail.com).
  * 가입 가능 연령은 아직 미확정(조사 후 결정) — 정해지면 이용약관에 조항을 추가한다.
  *
  * 블록 표기: "- "로 시작하면 목록 항목, 그 외는 문단.
  */
 /** 약관·방침에 표기하는 운영자 이름(사람 이름 없이 서비스명 한글·영문 병기). */
 export const OPERATOR_NAME = "텍스트사이 (text42)";
-/** 문의 이메일. 주소 확정 전이라 자리표시로 둔다. */
-export const CONTACT_EMAIL = "[문의 이메일]";
+/** 문의 이메일. */
+export const CONTACT_EMAIL = "text42.app@gmail.com";
 
 export type PolicySection = { heading: string; blocks: string[] };
 export type Policy = { title: string; effectiveDate: string; intro?: string[]; sections: PolicySection[]; outro?: string };
