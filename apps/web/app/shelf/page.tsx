@@ -48,6 +48,9 @@ function TrashButton({ onClick, busy }: { onClick: () => void; busy: boolean }) 
 // ---------- 타입 ----------
 type ShelfTab = "완독책" | "독서중" | "담아둔책";
 type CompletedView = "표지" | "리스트";
+/** 완독 탭 묶음 방식(12/16 요청): 한눈에(전체) / 월별 / 연도별 */
+type CompletedGroup = "한눈에" | "월별" | "연도별";
+const GROUP_QUERY: Record<CompletedGroup, string> = { "한눈에": "all", "월별": "month", "연도별": "year" };
 
 /**
  * 탭·보기 상태를 URL(?tab=&view=)에 남긴다. 완독 책을 눌러 리뷰로 갔다가 뒤로 오면
@@ -59,17 +62,21 @@ const TAB_QUERY: Record<ShelfTab, string> = {
   "담아둔책": "wishlist",
 };
 
-function readShelfQuery(): { tab: ShelfTab; view: CompletedView } {
-  if (typeof window === "undefined") return { tab: "독서중", view: "표지" };
+function readShelfQuery(): { tab: ShelfTab; view: CompletedView; group: CompletedGroup } {
+  if (typeof window === "undefined") return { tab: "독서중", view: "표지", group: "한눈에" };
   const params = new URLSearchParams(window.location.search);
   const tabParam = params.get("tab");
   const tab = (Object.keys(TAB_QUERY) as ShelfTab[]).find((t) => TAB_QUERY[t] === tabParam) ?? "독서중";
-  return { tab, view: params.get("view") === "list" ? "리스트" : "표지" };
+  const groupParam = params.get("group");
+  const group = (Object.keys(GROUP_QUERY) as CompletedGroup[]).find((g) => GROUP_QUERY[g] === groupParam) ?? "한눈에";
+  return { tab, view: params.get("view") === "list" ? "리스트" : "표지", group };
 }
 
-function shelfHref(tab: ShelfTab, view: CompletedView): string {
-  const view_ = tab === "완독책" && view === "리스트" ? "&view=list" : "";
-  return `/shelf?tab=${TAB_QUERY[tab]}${view_}`;
+function shelfHref(tab: ShelfTab, view: CompletedView, group: CompletedGroup): string {
+  if (tab !== "완독책") return `/shelf?tab=${TAB_QUERY[tab]}`;
+  const view_ = view === "리스트" ? "&view=list" : "";
+  const group_ = group !== "한눈에" ? `&group=${GROUP_QUERY[group]}` : "";
+  return `/shelf?tab=${TAB_QUERY[tab]}${view_}${group_}`;
 }
 
 /** 탭 키 → 화면에 보이는 라벨 */
@@ -213,6 +220,151 @@ function Card({ href, children }: { href?: string; children: ReactNode }) {
     </Link>
   ) : (
     <div className={cls}>{children}</div>
+  );
+}
+
+// ---------- 완독 탭: 묶음 · 보기 전환 (12/16 요청) ----------
+type BookGroup = { key: string; label: string; books: ShelfEntry[] };
+
+/** 완독일(YYYY-MM-DD) 기준으로 묶는다. 입력이 최신순이면 묶음도 최신순. 완독일 없는 책은 맨 뒤 '날짜 없음'. */
+function groupBy(books: ShelfEntry[], keyOf: (date: string) => string, labelOf: (key: string) => string): BookGroup[] {
+  const groups: BookGroup[] = [];
+  const undated: ShelfEntry[] = [];
+  for (const book of books) {
+    if (!book.endDate) {
+      undated.push(book);
+      continue;
+    }
+    const key = keyOf(book.endDate);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.books.push(book);
+    else groups.push({ key, label: labelOf(key), books: [book] });
+  }
+  if (undated.length > 0) groups.push({ key: "none", label: "날짜 없음", books: undated });
+  return groups;
+}
+
+const byYear = (books: ShelfEntry[]) => groupBy(books, (d) => d.slice(0, 4), (k) => `${k}년`);
+const byMonth = (books: ShelfEntry[]) =>
+  groupBy(books, (d) => d.slice(0, 7), (k) => `${Number(k.slice(5, 7))}월`);
+
+/** 회색 바탕 세그먼트(선택된 칸만 흰 바탕) */
+function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  render,
+  label,
+}: {
+  options: readonly T[];
+  value: T;
+  onChange: (v: T) => void;
+  render?: (v: T) => ReactNode;
+  label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex items-center rounded-full bg-fill p-1">
+      {options.map((o) => (
+        <button
+          key={o}
+          type="button"
+          role="radio"
+          aria-checked={value === o}
+          aria-label={render ? o : undefined}
+          onClick={() => onChange(o)}
+          className={`flex items-center justify-center rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+            value === o ? "bg-paper-pure text-ink shadow-sm" : "text-muted"
+          }`}
+        >
+          {render ? render(o) : o}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function GridIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 16 16" fill="none" aria-hidden>
+      <g stroke="currentColor" strokeWidth={1.6}>
+        <rect x="2" y="2" width="5" height="5" rx="1" />
+        <rect x="9" y="2" width="5" height="5" rx="1" />
+        <rect x="2" y="9" width="5" height="5" rx="1" />
+        <rect x="9" y="9" width="5" height="5" rx="1" />
+      </g>
+    </svg>
+  );
+}
+
+function ListIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 16 16" fill="none" aria-hidden>
+      <g stroke="currentColor" strokeWidth={1.6} strokeLinecap="round">
+        <path d="M5.5 4 H14 M5.5 8 H14 M5.5 12 H14" />
+        <path d="M2 4 H2.5 M2 8 H2.5 M2 12 H2.5" />
+      </g>
+    </svg>
+  );
+}
+
+/** 묶음 제목 줄: 왼쪽 라벨 + 오른쪽 권수 */
+function GroupHeading({ label, count, size }: { label: string; count: number; size: "lg" | "md" }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between">
+      <h3 className={`font-bold text-ink ${size === "lg" ? "text-xl" : "text-base"}`}>{label}</h3>
+      <span className={`font-bold ${size === "lg" ? "text-sm text-ink" : "text-xs text-muted"}`}>
+        {size === "lg" ? `총 ${count}권` : `${count}권`}
+      </span>
+    </div>
+  );
+}
+
+function CompletedBooks({
+  books,
+  view,
+  group,
+}: {
+  books: ShelfEntry[];
+  view: CompletedView;
+  group: CompletedGroup;
+}) {
+  const buildHref = (key: string) => `/records/${key}/review`;
+  const body = (list: ShelfEntry[]) =>
+    view === "리스트" ? (
+      <ReviewList books={list} buildHref={buildHref} />
+    ) : (
+      <CoverGrid books={list} buildHref={buildHref} />
+    );
+
+  if (group === "한눈에") {
+    return (
+      <section>
+        <GroupHeading label="전체 책" count={books.length} size="lg" />
+        {body(books)}
+      </section>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      {byYear(books).map((year) => (
+        <section key={year.key}>
+          <GroupHeading label={year.label} count={year.books.length} size="lg" />
+          {group === "연도별" ? (
+            body(year.books)
+          ) : (
+            <div className="flex flex-col gap-6">
+              {(year.key === "none" ? [{ ...year, label: "" }] : byMonth(year.books)).map((month) => (
+                <div key={month.key}>
+                  {month.label && <GroupHeading label={month.label} count={month.books.length} size="md" />}
+                  {body(month.books)}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -371,15 +523,21 @@ export default function ShelfPage() {
   const [tab, setTabState] = useState<ShelfTab>(() => readShelfQuery().tab);
   // 완독책 보기 모드: 표지(그리드) / 리스트(나의 리뷰)
   const [completedView, setCompletedViewState] = useState<CompletedView>(() => readShelfQuery().view);
+  // 완독책 묶음: 한눈에 / 월별 / 연도별
+  const [completedGroup, setCompletedGroupState] = useState<CompletedGroup>(() => readShelfQuery().group);
 
   // 탭/보기를 바꾸면 URL도 바꿔 둔다(history는 쌓지 않음).
   function setTab(next: ShelfTab) {
     setTabState(next);
-    router.replace(shelfHref(next, completedView), { scroll: false });
+    router.replace(shelfHref(next, completedView, completedGroup), { scroll: false });
   }
   function setCompletedView(next: CompletedView) {
     setCompletedViewState(next);
-    router.replace(shelfHref(tab, next), { scroll: false });
+    router.replace(shelfHref(tab, next, completedGroup), { scroll: false });
+  }
+  function setCompletedGroup(next: CompletedGroup) {
+    setCompletedGroupState(next);
+    router.replace(shelfHref(tab, completedView, next), { scroll: false });
   }
 
   useEffect(() => {
@@ -471,8 +629,6 @@ export default function ShelfPage() {
   const activeBooks =
     tab === "완독책" ? completed : tab === "독서중" ? reading : wishlist;
   const hasBooks = activeBooks.length > 0;
-  // 통계는 책이 있을 때만 노출한다(빈 상태 시안 기준).
-  const showStats = !loading && !loadError && tab === "완독책" && hasBooks;
 
   return (
     <div className="app-shell pb-24">
@@ -486,7 +642,7 @@ export default function ShelfPage() {
 
       {/* 소개 문구 */}
       <p className="mt-2 px-5 text-sm font-medium text-muted">
-        읽은 책을 기록하고, 나만의 독서 로그를 쌓아보세요
+        마친 책을 기록하고, 나만의 독서 로그를 쌓아보세요
       </p>
 
       {/* 탭 */}
@@ -503,15 +659,6 @@ export default function ShelfPage() {
           </button>
         ))}
       </div>
-
-      {/* 통계 (완독책, 책이 있을 때만) */}
-      {showStats && (
-        <div className="mt-6 px-5">
-          <p className="text-center text-base font-semibold text-ink-soft">
-            총 <span className="text-2xl font-bold text-ink">{completed.length}</span>권의 책을 읽었어요
-          </p>
-        </div>
-      )}
 
       {/* 북로그 */}
       <div className="mt-5 px-5">
@@ -551,26 +698,23 @@ export default function ShelfPage() {
 
             {tab === "완독책" && (
               <>
-                <div className="mb-4 flex justify-end gap-1">
-                  {(["표지", "리스트"] as const).map((v) => (
-                    <button
-                      key={v}
-                      onClick={() => setCompletedView(v)}
-                      className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
-                        completedView === v
-                          ? "bg-neutral-200 text-ink"
-                          : "border border-neutral-300 text-ink"
-                      }`}
-                    >
-                      {v}로 보기
-                    </button>
-                  ))}
+                {/* 묶음(한눈에·월별·연도별) + 보기(표지·리스트) 전환 */}
+                <div className="mb-5 flex items-center justify-between gap-2">
+                  <Segmented
+                    label="묶음"
+                    options={["한눈에", "월별", "연도별"] as const}
+                    value={completedGroup}
+                    onChange={setCompletedGroup}
+                  />
+                  <Segmented
+                    label="보기"
+                    options={["표지", "리스트"] as const}
+                    value={completedView}
+                    onChange={setCompletedView}
+                    render={(v) => (v === "표지" ? <GridIcon /> : <ListIcon />)}
+                  />
                 </div>
-                {completedView === "리스트" ? (
-                  <ReviewList books={completed} buildHref={(key) => `/records/${key}/review`} />
-                ) : (
-                  <CoverGrid books={completed} buildHref={(key) => `/records/${key}/review`} />
-                )}
+                <CompletedBooks books={completed} view={completedView} group={completedGroup} />
               </>
             )}
 

@@ -160,9 +160,9 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
 }
 
 /** 제목 영역을 그리고 아래 끝 y를 돌려준다. 긴 문구 · 영문 닉네임은 글자를 줄여 maxLines 안에 넣는다. */
-function drawHeading(ctx: CanvasRenderingContext2D, data: TemplateData, family: string, L: Layout) {
+function drawHeading(ctx: CanvasRenderingContext2D, data: TemplateData, family: string, L: Layout, color = INK) {
   const maxW = W - L.padX * 2;
-  ctx.fillStyle = INK;
+  ctx.fillStyle = color;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   ctx.font = `700 ${L.eyebrowSize}px ${family}`;
@@ -419,7 +419,31 @@ function sceneFor(mode: ViewMode, data: TemplateData, books: ShelfEntry[], photo
   return shelfScene(data, books, photos, family);
 }
 
-function draw(data: TemplateData, mode: ViewMode, format: ShareFormat, photos: Photos): HTMLCanvasElement {
+/** 배경 사진을 캔버스에 꽉 차게(cover) 깔고, 흰 글씨가 읽히도록 위·아래를 살짝 어둡게 한다. */
+function drawBackground(ctx: CanvasRenderingContext2D, img: HTMLImageElement, height: number) {
+  const scale = Math.max(W / img.naturalWidth, height / img.naturalHeight);
+  const w = img.naturalWidth * scale;
+  const h = img.naturalHeight * scale;
+  ctx.drawImage(img, (W - w) / 2, (height - h) / 2, w, h);
+  const top = ctx.createLinearGradient(0, 0, 0, height * 0.45);
+  top.addColorStop(0, "rgba(0,0,0,0.45)");
+  top.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = top;
+  ctx.fillRect(0, 0, W, height * 0.45);
+  const bottom = ctx.createLinearGradient(0, height * 0.8, 0, height);
+  bottom.addColorStop(0, "rgba(0,0,0,0)");
+  bottom.addColorStop(1, "rgba(0,0,0,0.35)");
+  ctx.fillStyle = bottom;
+  ctx.fillRect(0, height * 0.8, W, height * 0.2);
+}
+
+function draw(
+  data: TemplateData,
+  mode: ViewMode,
+  format: ShareFormat,
+  photos: Photos,
+  background: HTMLImageElement | null,
+): HTMLCanvasElement {
   const L = LAYOUTS[format];
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -427,9 +451,12 @@ function draw(data: TemplateData, mode: ViewMode, format: ShareFormat, photos: P
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, W, L.height);
+  if (background) drawBackground(ctx, background, L.height);
   const family = fontFamily();
+  // 내 사진 배경이면 글씨를 흰색으로(12/16 요청 시안)
+  const textColor = background ? "#FFFFFF" : INK;
 
-  const headingBottom = drawHeading(ctx, data, family, L);
+  const headingBottom = drawHeading(ctx, data, family, L, textColor);
   const books = data.books.slice(-MAX_BOOKS);
   if (books.length > 0) {
     const scene = sceneFor(mode, data, books, photos, family);
@@ -444,7 +471,7 @@ function draw(data: TemplateData, mode: ViewMode, format: ShareFormat, photos: P
   }
 
   // 하단 워터마크(안전 영역 안)
-  ctx.fillStyle = "#9A9A9A";
+  ctx.fillStyle = background ? "#FFFFFF" : "#9A9A9A";
   ctx.font = `700 ${L.watermarkSize}px ${family}`;
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "center";
@@ -481,21 +508,25 @@ async function loadPhotos(mode: ViewMode, data: TemplateData, books: ShelfEntry[
   return new Map(entries.filter((e): e is readonly [string, HTMLImageElement] => e[1] != null));
 }
 
-/** 책장 공유 이미지를 그린 canvas(웹폰트 로딩을 기다린 뒤 그림). */
+/**
+ * 책장 공유 이미지를 그린 canvas(웹폰트 로딩을 기다린 뒤 그림).
+ * background: 사용자가 고른 배경 사진(같은 출처 blob URL로 읽은 이미지). 없으면 흰 배경.
+ */
 export async function renderShelfImage(
   data: TemplateData,
   mode: ViewMode,
   format: ShareFormat = "story",
+  background: HTMLImageElement | null = null,
 ): Promise<HTMLCanvasElement> {
   if (typeof document !== "undefined" && document.fonts?.ready) await document.fonts.ready;
   const photos = await loadPhotos(mode, data, data.books.slice(-MAX_BOOKS));
-  const canvas = draw(data, mode, format, photos);
+  const canvas = draw(data, mode, format, photos, background);
   // 사진 때문에 canvas가 오염되면(CORS 실패) 저장·공유가 막히므로, 그때는 사진 없이 다시 그린다.
   if (photos.size > 0) {
     try {
       canvas.getContext("2d")!.getImageData(0, 0, 1, 1);
     } catch {
-      return draw(data, mode, format, new Map());
+      return draw(data, mode, format, new Map(), background);
     }
   }
   return canvas;

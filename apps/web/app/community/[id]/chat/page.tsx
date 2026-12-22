@@ -14,6 +14,7 @@ import {
   type MeetingMember,
 } from "@booktalk/api-client";
 import { useRequireAuth } from "../../../../lib/useRequireAuth";
+import { EMOTICON_IDS, emoticonSrc, emoticonToken } from "../../../../lib/emoticon";
 import { markMessagesSeen } from "../../../../lib/chatSeen";
 import { Avatar } from "../../../../components/ui";
 import { MeetingCover } from "../../../../components/community";
@@ -50,13 +51,6 @@ function decodeUserId(token: string | null): string | null {
 
 // WebSocket으로 받는 리액션 이벤트의 이모지별 userId 목록
 type ReactionEventEntry = { emoji: string; userIds: number[] };
-
-// 간단한 이모지 팔레트 (별도 라이브러리 없이 기본 유니코드 이모지 사용)
-const EMOJIS = [
-  "😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎",
-  "🤗", "🤔", "😴", "😭", "😡", "👍", "👎", "👏",
-  "🙏", "🎉", "❤️", "🔥", "✨", "💯", "📚", "☕",
-];
 
 // 메시지 리액션용 고정 이모지 (백엔드 ALLOWED_REACTIONS와 동일하게 유지)
 const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢"];
@@ -245,6 +239,29 @@ function BookChangeNotice({ m }: { m: MeetingChatMessage }) {
   );
 }
 
+function ArrowUpIcon() {
+  return (
+    <svg width={18} height={18} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M12 19 V5 M6 11 L12 5 L18 11" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 메시지 본문: 이모티콘이면 이미지만, 아니면 흰 바탕 + 얇은 검정 테두리 말풍선(양쪽 공통, 12/16 요청) */
+function MessageBody({ content }: { content: string | null }) {
+  if (!content) return null;
+  const emoticon = emoticonSrc(content);
+  if (emoticon) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={emoticon} alt="이모티콘" className="h-24 w-24 object-contain" />;
+  }
+  return (
+    <p className="w-fit max-w-full whitespace-pre-wrap break-words rounded-xl border border-ink bg-white px-4 py-3 text-sm leading-relaxed text-gray-900">
+      {content}
+    </p>
+  );
+}
+
 function PersonPlusIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
@@ -306,22 +323,6 @@ export default function MeetingChatPage() {
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-
-  // 커서 위치에 이모지를 삽입한다.
-  function insertEmoji(emoji: string) {
-    const el = inputRef.current;
-    const start = el?.selectionStart ?? input.length;
-    const end = el?.selectionEnd ?? input.length;
-    const next = input.slice(0, start) + emoji + input.slice(end);
-    setInput(next);
-    // 삽입 후 커서를 이모지 뒤로 이동시키고 포커스 유지
-    requestAnimationFrame(() => {
-      if (!el) return;
-      el.focus();
-      const pos = start + emoji.length;
-      el.setSelectionRange(pos, pos);
-    });
-  }
 
   // 브로드캐스트/로드된 메시지의 mine을 내 userId 기준으로 정규화한다(브로드캐스트엔 수신자별 mine이 없음).
   function withMine(m: MeetingChatMessage): MeetingChatMessage {
@@ -617,6 +618,21 @@ export default function MeetingChatPage() {
     }
   }
 
+  // 이모티콘은 고르는 즉시 한 개짜리 메시지로 보낸다(입력 중인 글은 그대로 둔다).
+  async function sendEmoticon(id: string) {
+    if (sending) return;
+    setSending(true);
+    try {
+      const saved = await apiClient.sendMeetingMessage(meetingId, { content: emoticonToken(id) });
+      appendMessages([saved]);
+      setShowEmoji(false);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "이모티콘 전송에 실패했어요.");
+    } finally {
+      setSending(false);
+    }
+  }
+
   // 사진/파일 업로드 후 첨부 메시지를 전송한다. 업로드 실패는 대화를 막지 않도록 alert로만 알린다.
   async function handlePickImage(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -663,46 +679,18 @@ export default function MeetingChatPage() {
   if (!ready) return null;
 
   return (
-    <main className="mx-auto flex h-screen max-w-md flex-col bg-[#F5F5F5]">
-      {/* 헤더 */}
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-ink bg-[#F4F4F4] px-3 pb-3 pt-[max(2rem,env(safe-area-inset-top))]">
-        <button
-          onClick={() => router.back()}
-          aria-label="뒤로"
-          className="flex h-9 w-7 items-center justify-center text-gray-900"
-        >
-          <span aria-hidden className="text-2xl leading-none">←</span>
-        </button>
-        {header && (
-          <MeetingCover
-            title={header.name}
-            coverImageUrl={header.coverImageUrl ?? header.spineImageUrl}
-            primaryColor={header.primaryColor}
-            className="h-20 w-14 shrink-0"
-          />
-        )}
-        {/* 모임명 클릭 시 모임 정보 페이지로 이동 */}
-        <Link href={`/community/${meetingId}`} className="min-w-0 flex-1 self-end">
-          <h1 className="truncate text-base font-bold text-gray-900">{header?.name ?? "대화방"}</h1>
-          {header && (
-            <p className="flex items-center gap-1.5 text-sm font-bold text-gray-900">
-              <span className="truncate">{header.bookTitle}</span>
-              {header.closed && (
-                <span className="shrink-0 rounded-full bg-gray-900 px-2 py-0.5 text-[10px] font-bold text-white">종료</span>
-              )}
-            </p>
-          )}
-          {header && <p className="text-[11px] text-gray-400">{header.readingMode === "SOLO" ? "따로 읽기" : "같이 읽기"}</p>}
-          <p className="text-[11px] text-gray-400">
-            {!header
-              ? "참여자 대화방"
-              : header.closed
-                ? `${header.memberCount}명이 함께 읽었어요${header.closedAt ? ` · ${formatDot(header.closedAt)} 종료` : ""}`
-                : `${header.memberCount}명 참여중`}
-          </p>
-        </Link>
-        <div className="flex shrink-0 flex-col items-end justify-between self-stretch">
-          <div className="flex items-center gap-3 text-gray-900">
+    <main className="mx-auto flex h-screen max-w-md flex-col bg-white">
+      {/* 헤더(12/16 요청): 위 줄 = 뒤로 · 초대/정보, 아래 줄 = 표지 · 모임 정보 · 다음 책 */}
+      <header className="sticky top-0 z-10 bg-white px-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
+        <div className="flex items-center justify-between">
+          <button
+            onClick={() => router.back()}
+            aria-label="뒤로"
+            className="-ml-1 flex h-9 w-9 items-center justify-center text-gray-900"
+          >
+            <span aria-hidden className="text-2xl leading-none">←</span>
+          </button>
+          <div className="flex items-center gap-4 text-gray-900">
             {header && !header.closed && (
               <button type="button" aria-label="친구 초대하기" onClick={() => setInviteOpen(true)}>
                 <PersonPlusIcon />
@@ -712,6 +700,36 @@ export default function MeetingChatPage() {
               <PersonArrowIcon />
             </Link>
           </div>
+        </div>
+        <div className="mt-2 flex items-end gap-3 border-b border-ink pb-4">
+          {header && (
+            <MeetingCover
+              title={header.name}
+              coverImageUrl={header.coverImageUrl ?? header.spineImageUrl}
+              primaryColor={header.primaryColor}
+              className="h-20 w-14 shrink-0"
+            />
+          )}
+          {/* 모임명 클릭 시 모임 정보 페이지로 이동 */}
+          <Link href={`/community/${meetingId}`} className="min-w-0 flex-1">
+            <h1 className="truncate text-base font-bold text-gray-900">{header?.name ?? "대화방"}</h1>
+            {header && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-base font-bold text-gray-900">
+                <span className="truncate">{header.bookTitle}</span>
+                {header.closed && (
+                  <span className="shrink-0 rounded-full bg-gray-900 px-2 py-0.5 text-[10px] font-bold text-white">종료</span>
+                )}
+              </p>
+            )}
+            {header && <p className="mt-1 text-[11px] text-gray-500">{header.readingMode === "SOLO" ? "따로 읽기" : "같이 읽기"}</p>}
+            <p className="text-[11px] text-gray-500">
+              {!header
+                ? "참여자 대화방"
+                : header.closed
+                  ? `${header.memberCount}명이 함께 읽었어요${header.closedAt ? ` · ${formatDot(header.closedAt)} 종료` : ""}`
+                  : `${header.memberCount}명 참여 중`}
+            </p>
+          </Link>
           {header && !header.closed && (
             <button
               onClick={() =>
@@ -719,7 +737,7 @@ export default function MeetingChatPage() {
                   ? router.push(`/community/${meetingId}/next-book`)
                   : window.alert("다음 책은 모임장만 정할 수 있어요.")
               }
-              className="rounded-full border border-ink bg-white px-3 py-1 text-xs font-bold text-gray-900 transition-colors hover:bg-gray-50"
+              className="shrink-0 rounded-full border border-ink bg-point px-4 py-1.5 text-xs font-bold text-gray-900 transition-colors hover:brightness-95"
             >
               다음 책 →
             </button>
@@ -730,17 +748,17 @@ export default function MeetingChatPage() {
 
       {/* 참여자 */}
       {header && header.members.length > 0 && (
-        <div className="flex items-center gap-3 overflow-x-auto border-b border-gray-200/80 bg-white px-3 py-2">
+        <div className="mx-5 flex items-center gap-3 overflow-x-auto border-b border-ink py-3">
           {header.members.map((m) => (
-            <div key={m.userId} className="flex w-11 shrink-0 flex-col items-center gap-0.5">
+            <div key={m.userId} className="flex w-12 shrink-0 flex-col items-center gap-1">
               <Avatar
                 nickname={m.nickname}
                 src={m.profileImageUrl}
                 color={m.profileColor ?? undefined}
-                size={34}
+                size={44}
                 border="thin"
               />
-              <span className="w-full truncate text-center text-[10px] text-gray-500">{m.nickname}</span>
+              <span className="w-full truncate text-center text-[11px] text-gray-600">{m.nickname}</span>
             </div>
           ))}
         </div>
@@ -816,10 +834,22 @@ export default function MeetingChatPage() {
                     <DividerLabel strong>{m.content}</DividerLabel>
                   </div>
                 ) : m.mine ? (
-                  <div className={startOfGroup ? "mt-3" : "mt-0.5"}>
-                    {/* 내 말풍선: 카카오톡처럼 오른쪽 정렬 + 앱 포인트 노랑(point). 시간은 말풍선 왼쪽 아래.
+                  <div className={startOfGroup ? "mt-4" : "mt-1"}>
+                    {/* 내 말풍선(12/16 요청): 오른쪽 정렬, 묶음 시작에 닉네임 + 아바타를 오른쪽에. 시간은 말풍선 왼쪽 아래.
                         길게 누르면 복사·삭제 메뉴 */}
-                    <div className="flex items-end justify-end gap-1.5">
+                    {startOfGroup && (
+                      <div className="mb-1 flex items-center justify-end gap-2">
+                        <p className="text-sm font-bold text-gray-900">{m.senderNickname}</p>
+                        <Avatar
+                          nickname={m.senderNickname}
+                          src={m.senderProfileImageUrl}
+                          color={m.senderProfileColor ?? undefined}
+                          size={36}
+                          border="none"
+                        />
+                      </div>
+                    )}
+                    <div className="flex items-end justify-end gap-1.5 pr-11">
                       {endOfGroup && (
                         <span className="mb-0.5 shrink-0 text-[10px] text-gray-400">{formatTime(m.createdAt)}</span>
                       )}
@@ -831,35 +861,27 @@ export default function MeetingChatPage() {
                         className="flex max-w-[74%] select-none flex-col items-end gap-1 [-webkit-touch-callout:none]"
                       >
                         <AttachmentBlock m={m} mine />
-                        {m.content && (
-                          <p
-                            className={`w-fit max-w-full whitespace-pre-wrap break-words bg-point px-3.5 py-2 text-sm leading-relaxed text-gray-900 shadow-sm ${
-                              startOfGroup ? "rounded-2xl rounded-tr-md" : "rounded-2xl"
-                            }`}
-                          >
-                            {m.content}
-                          </p>
-                        )}
+                        <MessageBody content={m.content} />
                       </div>
                     </div>
                     {chips}
                   </div>
                 ) : (
-                  <div className={`flex items-end gap-2 ${startOfGroup ? "mt-3" : "mt-0.5"}`}>
-                    <div className="w-8 shrink-0">
+                  <div className={`flex items-start gap-2 ${startOfGroup ? "mt-4" : "mt-1"}`}>
+                    <div className="w-9 shrink-0">
                       {startOfGroup && (
                         <Avatar
                           nickname={m.senderNickname}
                           src={m.senderProfileImageUrl}
                           color={m.senderProfileColor ?? undefined}
-                          size={32}
+                          size={36}
                           border="none"
                         />
                       )}
                     </div>
                     <div className="min-w-0">
                       {startOfGroup && (
-                        <p className="mb-1 ml-1 text-xs font-medium text-gray-500">{m.senderNickname}</p>
+                        <p className="mb-1 ml-1 text-sm font-bold text-gray-900">{m.senderNickname}</p>
                       )}
                       <div className="relative flex items-end gap-1.5">
                         {/* 길게 누르면 리액션 이모지 선택 + 복사(카카오톡처럼) */}
@@ -871,15 +893,7 @@ export default function MeetingChatPage() {
                           className="flex max-w-[74%] select-none flex-col gap-1 [-webkit-touch-callout:none]"
                         >
                           <AttachmentBlock m={m} mine={false} />
-                          {m.content && (
-                            <p
-                              className={`w-fit max-w-full whitespace-pre-wrap break-words bg-white px-3.5 py-2 text-sm leading-relaxed text-gray-900 shadow-sm ${
-                                startOfGroup ? "rounded-2xl rounded-tl-md" : "rounded-2xl"
-                              }`}
-                            >
-                              {m.content}
-                            </p>
-                          )}
+                          <MessageBody content={m.content} />
                         </div>
                         {endOfGroup && (
                           <span className="mb-0.5 shrink-0 text-[10px] text-gray-400">{formatTime(m.createdAt)}</span>
@@ -905,7 +919,7 @@ export default function MeetingChatPage() {
                                 </button>
                               );
                             })}
-                            {m.content && (
+                            {m.content && !emoticonSrc(m.content) && (
                               <>
                                 <span className="mx-1 h-5 w-px bg-gray-200" aria-hidden />
                                 <button
@@ -944,7 +958,7 @@ export default function MeetingChatPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="overflow-hidden rounded-2xl bg-white">
-              {actionFor.content && (
+              {actionFor.content && !emoticonSrc(actionFor.content) && (
                 <button
                   type="button"
                   role="menuitem"
@@ -959,7 +973,7 @@ export default function MeetingChatPage() {
                 role="menuitem"
                 onClick={() => handleDeleteMessage(actionFor)}
                 className={`w-full py-4 text-center text-base font-medium text-red-600 hover:bg-gray-50 ${
-                  actionFor.content ? "border-t border-gray-100" : ""
+                  actionFor.content && !emoticonSrc(actionFor.content) ? "border-t border-gray-100" : ""
                 }`}
               >
                 삭제
@@ -1004,20 +1018,23 @@ export default function MeetingChatPage() {
         </div>
       )}
 
-      {/* 입력 바 */}
+      {/* 입력 바(12/16 요청): 위 검정 선, 첨부·사진·이모티콘, 테두리 입력창, 노란 원형 전송 */}
       {!error && !header?.closed && (
-        <div className="sticky bottom-0 border-t border-gray-200/80 bg-white/95 backdrop-blur">
-          {/* 이모지 패널 */}
+        <div className="sticky bottom-0 border-t border-ink bg-white">
+          {/* 이모티콘 패널: 고르면 바로 보낸다 */}
           {showEmoji && (
-            <div className="grid grid-cols-8 gap-1 border-b border-gray-100 px-3 py-2">
-              {EMOJIS.map((emoji) => (
+            <div className="grid grid-cols-9 gap-1 border-b border-ink px-3 py-3">
+              {EMOTICON_IDS.map((id) => (
                 <button
-                  key={emoji}
+                  key={id}
                   type="button"
-                  onClick={() => insertEmoji(emoji)}
-                  className="flex h-9 items-center justify-center rounded-lg text-xl transition-colors hover:bg-gray-100"
+                  aria-label={`이모티콘 ${id}`}
+                  disabled={sending}
+                  onClick={() => sendEmoticon(id)}
+                  className="flex aspect-square items-center justify-center rounded-lg transition-colors hover:bg-gray-100 disabled:opacity-40"
                 >
-                  {emoji}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/images/emoticons/${id}.png`} alt="" className="h-full w-full object-contain" />
                 </button>
               ))}
             </div>
@@ -1046,50 +1063,52 @@ export default function MeetingChatPage() {
             onChange={handlePickFile}
           />
 
-          <form onSubmit={handleSend} className="flex items-center gap-1.5 px-3 py-3">
-            <button
-              type="button"
-              aria-label="사진 첨부"
-              disabled={uploading}
-              onClick={() => imageInputRef.current?.click()}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 disabled:opacity-40"
-            >
-              <PhotoIcon size={21} />
-            </button>
+          <form onSubmit={handleSend} className="flex items-center gap-1 px-3 py-3">
             <button
               type="button"
               aria-label="파일 첨부"
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 disabled:opacity-40"
+              className="flex h-10 w-9 shrink-0 items-center justify-center rounded-full text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-40"
             >
-              <PaperclipIcon size={21} />
+              <PaperclipIcon size={22} />
             </button>
             <button
               type="button"
-              aria-label="이모지"
+              aria-label="사진 첨부"
+              disabled={uploading}
+              onClick={() => imageInputRef.current?.click()}
+              className="flex h-10 w-9 shrink-0 items-center justify-center rounded-full text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-40"
+            >
+              <PhotoIcon size={22} />
+            </button>
+            <button
+              type="button"
+              aria-label="이모티콘"
               aria-pressed={showEmoji}
               onClick={() => setShowEmoji((v) => !v)}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl transition-colors hover:bg-gray-100 ${
+              className={`flex h-10 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-gray-100 ${
                 showEmoji ? "bg-gray-100" : ""
               }`}
             >
-              <span aria-hidden>😊</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/emoticons/03.png" alt="" className="h-6 w-6" />
             </button>
             <input
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onFocus={() => setShowEmoji(false)}
               placeholder="메시지를 입력하세요"
-              className="min-w-0 flex-1 rounded-full bg-gray-100 px-4 py-2.5 text-sm text-gray-900 outline-none transition-colors placeholder:text-gray-400 focus:bg-gray-50 focus:ring-2 focus:ring-gray-900/10"
+              className="ml-1 min-w-0 flex-1 rounded-full border border-ink bg-white px-4 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400"
             />
             <button
               type="submit"
               aria-label="전송"
               disabled={!input.trim() || sending}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-gray-900 transition-colors hover:bg-neutral-300 disabled:opacity-30"
+              className="ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-ink bg-point text-gray-900 transition-colors hover:brightness-95 disabled:opacity-40"
             >
-              <PaperPlaneIcon size={18} />
+              <ArrowUpIcon />
             </button>
           </form>
         </div>

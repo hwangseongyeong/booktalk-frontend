@@ -6,7 +6,7 @@
  * 인스타 스토리 / 카카오톡 / 이미지 저장 / 링크 복사로 내보낸다.
  * 리딩 데이터는 나만 보는 화면이라 공유 대상이 아니다(12/03 회의: 공유는 책장만).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { apiClient, resolveAssetUrl } from "@booktalk/api-client";
 import { isKakaoShareConfigured, shareBookshelfToKakao } from "../../lib/kakao";
 import type { ViewMode } from "./shelf";
@@ -52,6 +52,37 @@ function KakaoIcon() {
     </svg>
   );
 }
+function PhotoIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <g stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+        <circle cx="9" cy="10" r="1.6" />
+        <path d="M4 17 L9.5 12.5 L13 15.5 L16 13 L20 16.5" />
+      </g>
+    </svg>
+  );
+}
+
+/** 고른 사진 파일을 이미지로 읽는다(blob URL이라 canvas가 오염되지 않는다). */
+function fileToImage(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("사진을 불러오지 못했어요."));
+    };
+    img.src = url;
+  });
+}
+
+type Background = "기본" | "내 사진";
+
 function CloseIcon() {
   return (
     <svg width={24} height={24} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -88,28 +119,58 @@ export function ShareSheet({
   onClose: () => void;
 }) {
   const [mode, setMode] = useState<ViewMode>(initialMode);
-  const [previews, setPreviews] = useState<Partial<Record<ViewMode, string>>>({});
+  // 배경(12/16 요청): 기본(흰색) / 내 사진. 사진을 바꿀 때마다 photoVersion을 올려 미리보기·카카오 캐시를 새로 만든다.
+  const [background, setBackground] = useState<Background>("기본");
+  const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
+  const [photoVersion, setPhotoVersion] = useState(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const bgImage = background === "내 사진" ? photo : null;
+  const cacheKey = `${mode}:${bgImage ? photoVersion : "basic"}`;
+  const [previews, setPreviews] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   // 카카오 공유용으로 올린 이미지 주소(같은 방식은 다시 올리지 않는다)
-  const kakaoUrls = useRef<Partial<Record<ViewMode, string>>>({});
+  const kakaoUrls = useRef<Record<string, string>>({});
   const msgTimer = useRef<ReturnType<typeof setTimeout>>();
 
   // 고른 쌓기 방식의 미리보기 생성(한 번 만든 건 기억)
   useEffect(() => {
-    if (previews[mode]) return;
+    if (previews[cacheKey]) return;
     let cancelled = false;
-    renderShelfImage(data, mode, "story")
+    renderShelfImage(data, mode, "story", bgImage)
       .then((canvas) => {
-        if (!cancelled) setPreviews((p) => ({ ...p, [mode]: canvas.toDataURL("image/png") }));
+        if (!cancelled) setPreviews((p) => ({ ...p, [cacheKey]: canvas.toDataURL("image/png") }));
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-    // data는 시트가 열릴 때 한 번 고정된다
+    // data는 시트가 열릴 때 한 번 고정된다. bgImage는 cacheKey(photoVersion)로 바뀜을 안다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
+  }, [cacheKey]);
+
+  async function handlePhotoPicked(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // 같은 사진을 다시 골라도 change가 나도록
+    if (!file) return;
+    try {
+      const img = await fileToImage(file);
+      setPhoto(img);
+      setPhotoVersion((v) => v + 1);
+      setBackground("내 사진");
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "사진을 불러오지 못했어요.", true);
+    }
+  }
+
+  function chooseBackground(next: Background) {
+    // 아직 고른 사진이 없으면 사진부터 고르게 한다
+    if (next === "내 사진" && !photo) {
+      fileInput.current?.click();
+      return;
+    }
+    setBackground(next);
+  }
 
   // ESC로 닫기
   useEffect(() => {
@@ -127,7 +188,7 @@ export function ShareSheet({
   }
 
   async function storyFile() {
-    const canvas = await renderShelfImage(data, mode, "story");
+    const canvas = await renderShelfImage(data, mode, "story", bgImage);
     return canvasToFile(canvas, `text42-bookshelf.png`);
   }
 
@@ -153,14 +214,14 @@ export function ShareSheet({
     setBusy(true);
     try {
       // 카카오 카드는 세로로 긴 이미지를 잘라 보여 주므로 정사각형으로 따로 그려 올린다.
-      let imageUrl = kakaoUrls.current[mode];
+      let imageUrl: string | undefined = kakaoUrls.current[cacheKey];
       if (!imageUrl) {
-        const canvas = await renderShelfImage(data, mode, "square");
+        const canvas = await renderShelfImage(data, mode, "square", bgImage);
         const file = await canvasToFile(canvas, "text42-bookshelf.jpg", "image/jpeg");
         const { url } = await apiClient.uploadImage(file);
         imageUrl = resolveAssetUrl(url) ?? undefined;
         if (!imageUrl) throw new Error("이미지를 올리지 못했어요.");
-        kakaoUrls.current[mode] = imageUrl;
+        kakaoUrls.current[cacheKey] = imageUrl;
       }
       await shareBookshelfToKakao({
         imageUrl,
@@ -242,13 +303,50 @@ export function ShareSheet({
         {/* 미리보기 */}
         <div className="mt-5 flex justify-center">
           <div className="aspect-[9/16] w-[180px] overflow-hidden rounded-[12px] border border-ink bg-paper-pure">
-            {previews[mode] ? (
+            {previews[cacheKey] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={previews[mode]} alt="공유 이미지 미리보기" className="h-full w-full object-cover" />
+              <img src={previews[cacheKey]} alt="공유 이미지 미리보기" className="h-full w-full object-cover" />
             ) : (
               <div className="h-full w-full animate-pulse bg-fill" />
             )}
           </div>
+        </div>
+
+        {/* 배경: 기본 / 내 사진 + 사진 변경 */}
+        <div className="mt-5 flex items-center justify-between gap-3 px-6">
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-bold text-ink">배경</span>
+            <div role="radiogroup" aria-label="배경" className="inline-flex rounded-full bg-[#ECECEC] p-0.5">
+              {(["기본", "내 사진"] as const).map((b) => {
+                const active = b === background;
+                return (
+                  <button
+                    key={b}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => chooseBackground(b)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                      active ? "bg-paper-pure text-ink shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-ink-soft"
+                    }`}
+                  >
+                    {b}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {background === "내 사진" && (
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              className="flex items-center gap-1.5 rounded-full border border-neutral-300 px-3 py-1.5 text-xs font-bold text-ink"
+            >
+              <PhotoIcon />
+              사진 변경
+            </button>
+          )}
+          <input ref={fileInput} type="file" accept="image/*" hidden onChange={handlePhotoPicked} />
         </div>
 
         <div className="mt-6 flex justify-center gap-6">

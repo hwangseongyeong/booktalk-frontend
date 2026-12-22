@@ -12,7 +12,7 @@ import {
 import { useRequireAuth } from "../../lib/useRequireAuth";
 import { useIsEmbeddedApp } from "../../lib/embeddedApp";
 import { BottomNav } from "../../components/bottom-nav";
-import { PlusIcon, TrashIcon } from "../../components/icons";
+import { BubbleIcon, PencilIcon, PlusIcon, TrashIcon } from "../../components/icons";
 import { NotifyAndAddBookActions } from "../../components/header-actions";
 import { getLastSeenMessageId } from "../../lib/chatSeen";
 import { ReadingModeBadge, MeetingCover } from "../../components/community";
@@ -177,17 +177,23 @@ function EmptyState({
   );
 }
 
-/** 오른쪽 아래 노란 원형 버튼(+) — 탭별로 모임 만들기 / 기록하기 (12/01 요청) */
-function FloatingAction({ label, href }: { label: string; href: string }) {
+/** 탭 아래 안내 카드(12/16 요청) */
+const TAB_INTRO: Record<BookmateTab, [string, string]> = {
+  "함께 북톡": ["같은 책을 읽고 함께 이야기해요", "모임방에서 생각을 나눠요"],
+  "혼자 북톡": ["마음에 남은 문장을 혼자 적어요", "다른 사람에게는 보이지 않아요"],
+};
+
+/** 오른쪽 아래 노란 원형 버튼 — 탭별로 모임 만들기(+) / 기록하기(연필) (12/01·12/16 요청) */
+function FloatingAction({ label, href, icon }: { label: string; href: string; icon: "plus" | "pencil" }) {
   // 앱에서는 웹 하단바(h-20)가 숨겨지고 네이티브 탭바가 아래에 붙으므로, 탭바 바로 위로 내린다(12/01 요청 6).
   const embedded = useIsEmbeddedApp();
   return (
     <div className={`pointer-events-none fixed ${embedded ? "bottom-4" : "bottom-24"} left-1/2 z-40 flex w-full max-w-md -translate-x-1/2 justify-end px-5`}>
       <Link href={href} aria-label={label} className="pointer-events-auto flex flex-col items-center gap-1">
         <span className="flex h-14 w-14 items-center justify-center rounded-full border border-ink bg-point text-ink">
-          <PlusIcon size={22} />
+          {icon === "plus" ? <PlusIcon size={22} /> : <PencilIcon size={22} />}
         </span>
-        <span className="text-[11px] font-bold text-gray-700">{label}</span>
+        <span className="text-xs font-bold text-ink">{label}</span>
       </Link>
     </div>
   );
@@ -227,7 +233,11 @@ function CommunityPageInner() {
   const [notesLoading, setNotesLoading] = useState(true);
   const [notesError, setNotesError] = useState<string | null>(null);
   // 혼자 북톡 책 필터(null = 전체 책)
-  const [bookFilter, setBookFilter] = useState<number | null>(null);
+  // 홈에서 책을 눌러 오면(?tab=solo&book=<id>) 그 책으로 거른 채 시작한다(12/16 요청)
+  const [bookFilter, setBookFilter] = useState<number | null>(() => {
+    const id = Number(searchParams.get("book"));
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterDraft, setFilterDraft] = useState<number | null>(null);
   const [filterQuery, setFilterQuery] = useState("");
@@ -344,16 +354,21 @@ function CommunityPageInner() {
             <button
               key={t}
               onClick={() => changeTab(t)}
-              className={`-mb-px flex-1 border-b-2 pb-3 text-center text-[15px] transition-colors ${
-                active
-                  ? "border-gray-900 font-bold text-gray-900"
-                  : "border-transparent font-medium text-gray-400"
+              className={`-mb-px flex flex-1 items-center justify-center gap-1.5 border-b-2 pb-3 text-base font-bold transition-colors ${
+                active ? "border-ink text-ink" : "border-transparent text-gray-400"
               }`}
             >
+              {t === "함께 북톡" ? <BubbleIcon size={20} /> : <PencilIcon size={18} />}
               {t}
             </button>
           );
         })}
+      </div>
+
+      {/* 탭 안내 */}
+      <div className="mt-4 rounded-card bg-surface px-4 py-3.5">
+        <p className="text-sm font-bold text-ink">{TAB_INTRO[tab][0]}</p>
+        <p className="mt-0.5 text-xs font-medium text-ink-soft">{TAB_INTRO[tab][1]}</p>
       </div>
 
       {/* 본문 */}
@@ -365,8 +380,11 @@ function CommunityPageInner() {
             ) : error ? (
               <p className="py-16 text-center text-sm text-red-600">{error}</p>
             ) : hasMeetings ? (
-              <div className="mt-3 flex flex-col gap-4 pb-[6.5rem]">
-                <p className="text-right text-xs font-medium text-gray-400">{meetings.length}개의 모임 운영중</p>
+              <div className="mt-6 flex flex-col gap-3 pb-[6.5rem]">
+                <div className="flex items-baseline justify-between">
+                  <h2 className="text-base font-bold text-ink">내 책모임</h2>
+                  <p className="text-xs font-medium text-gray-500">{meetings.length}개 모임 참여 중</p>
+                </div>
                 {meetings.map((m) => (
                   <MeetingListCard key={m.id} meeting={m} hasNewTalk={newTalkIds.has(m.id)} />
                 ))}
@@ -436,9 +454,13 @@ function CommunityPageInner() {
       </div>
 
       {tab === "함께 북톡" ? (
-        <FloatingAction label="책모임만들기" href="/community/new" />
+        <FloatingAction label="책모임 만들기" href="/community/new" icon="plus" />
       ) : (
-        <FloatingAction label="기록하기" href="/community/record" />
+        <FloatingAction
+          label="기록하기"
+          href={activeFilter != null ? `/community/record?bookId=${activeFilter}` : "/community/record"}
+          icon="pencil"
+        />
       )}
 
       <BottomSheet open={filterOpen} onClose={() => setFilterOpen(false)}>

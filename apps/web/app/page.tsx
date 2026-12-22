@@ -8,10 +8,10 @@ import { BottomNav } from "../components/bottom-nav";
 import { NotifyAndAddBookActions } from "../components/header-actions";
 import {
   ArticleIcon,
-  ChevronRightIcon,
   LibraryIcon,
+  CheckIcon,
   MegaphoneIcon,
-  PencilIcon,
+  OpenBookIcon,
 } from "../components/icons";
 
 /** 책 읽는 캐릭터(홈화면 디자인 이미지). */
@@ -68,6 +68,38 @@ function BookCover({ book }: { book: ReadingRecord["book"] }) {
     );
   }
   return <div aria-hidden className={`${cls} bg-[#D9D9D9]`} />;
+}
+
+/** 북메이트 > 혼자 북톡을 이 책으로 거른 화면 */
+function soloTalkHref(bookId: number) {
+  return `/community?tab=solo&book=${bookId}`;
+}
+
+/** 독서 상태 안내 한 줄: 원형 아이콘 + 제목/설명 */
+function StatusGuide({
+  icon,
+  circleClass,
+  title,
+  desc,
+}: {
+  icon: ReactNode;
+  circleClass: string;
+  title: string;
+  desc: string;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-ink text-ink ${circleClass}`}
+      >
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <p className="text-base font-bold text-ink">{title}</p>
+        <p className="mt-0.5 text-sm font-medium text-ink-soft">{desc}</p>
+      </div>
+    </div>
+  );
 }
 
 /** 홈 카드 안의 얇은 테두리 알약 버튼 */
@@ -157,9 +189,9 @@ export default function HomePage() {
       <h1 className="mt-5 text-[26px] font-bold leading-snug text-ink">
         지금은 어떤 책과
         <br />
-        놀고 있나요?!
+        42좋게 놀고 있나요?!
       </h1>
-      <p className="mt-2 text-sm font-medium text-muted">책과 나를 이어주는 텍스트사이</p>
+      <p className="mt-2 text-sm font-bold text-muted">책과 나 사이, 텍스트42</p>
 
       {error && <p className="mt-6 text-sm font-medium text-red-600">{error}</p>}
 
@@ -188,12 +220,17 @@ export default function HomePage() {
             {reading.map((record) => (
               <div key={record.id} className="rounded-card bg-surface p-5">
                 <div className="flex gap-4">
-                  <BookCover book={record.book} />
+                  {/* 12/16 요청: 책(표지·제목)을 누르면 북메이트 > 혼자 북톡에서 그 책의 기록만 본다 */}
+                  <Link href={soloTalkHref(record.book.id)} aria-label={`${record.book.title} 혼자 북톡`}>
+                    <BookCover book={record.book} />
+                  </Link>
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <p className="line-clamp-2 text-base font-bold text-ink">{record.book.title}</p>
-                    {record.book.author && (
-                      <p className="mt-1 truncate text-xs font-medium text-ink-soft">{record.book.author}</p>
-                    )}
+                    <Link href={soloTalkHref(record.book.id)} className="block">
+                      <p className="line-clamp-2 text-base font-bold text-ink">{record.book.title}</p>
+                      {record.book.author && (
+                        <p className="mt-1 truncate text-xs font-medium text-ink-soft">{record.book.author}</p>
+                      )}
+                    </Link>
                     {/* 표지를 키운 대신 버튼은 작은 알약으로 — 표지 아래쪽에 맞춰 정렬.
                         모바일에서도 위아래로 쌓이지 않게 한 줄(nowrap)로 두고, 폭을 나눠 글자·여백을 줄였다. */}
                     <div className="mt-auto flex gap-1.5 pt-4">
@@ -218,21 +255,21 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* 혼자 북톡 유도 배너 (추후 광고 영역) */}
-      <Link
-        href="/community/record?from=home"
-        className="mt-6 flex items-center gap-4 rounded-card bg-surface p-5"
-      >
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-ink bg-paper-pure text-ink">
-          <PencilIcon size={20} />
-        </span>
-        <p className="flex-1 text-sm font-bold leading-snug text-ink">
-          마음에 남은 문장,
-          <br />
-          북톡에 옮겨 적어볼까요?!
-        </p>
-        <ChevronRightIcon size={22} className="shrink-0 text-ink" />
-      </Link>
+      {/* 독서 상태 안내(12/16 요청): 카드의 기록하기·완독하기가 무엇인지 알려준다 */}
+      <div className="mt-4 flex flex-col gap-4 rounded-card bg-surface p-5">
+        <StatusGuide
+          icon={<OpenBookIcon size={20} />}
+          circleClass="bg-paper-pure"
+          title="독서중"
+          desc="아직 읽는 중! 남기고 싶은 걸 기록해요"
+        />
+        <StatusGuide
+          icon={<CheckIcon size={18} strokeWidth={2} />}
+          circleClass="bg-point"
+          title="완독"
+          desc="끝까지 다 읽었어요! 리뷰를 남겨요"
+        />
+      </div>
 
       {/* 둘러보기 — 우선 숨김(연결할 페이지 준비 후 노출) */}
       {false && (
