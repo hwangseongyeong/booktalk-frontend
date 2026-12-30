@@ -3,7 +3,7 @@
     "name": "text42",
     "slug": "booktalk",
     "scheme": "booktalk",
-    "version": "0.2.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,7 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.text42.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
