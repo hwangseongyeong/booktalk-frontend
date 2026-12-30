@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect, router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewNavigation } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 import { apiClient, authStorage } from "@booktalk/api-client";
@@ -90,6 +91,7 @@ type Props = {
  * - Android 하드웨어 뒤로가기 → WebView 히스토리 뒤로
  */
 export default function WebTab({ path }: Props) {
+  const insets = useSafeAreaInsets();
   const webRef = useRef<WebView>(null);
   const [loading, setLoading] = useState(true);
   const canGoBack = useRef(false);
@@ -135,7 +137,8 @@ export default function WebTab({ path }: Props) {
   }
 
   return (
-    <View style={styles.container}>
+    // 상태 표시줄(시계·와이파이·배터리)만큼 웹 화면을 내려 헤더와 겹치지 않게 한다.
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       <WebView
         ref={webRef}
         source={source}
@@ -169,7 +172,7 @@ export default function WebTab({ path }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#eef1f6" },
+  container: { flex: 1, backgroundColor: "#ffffff" }, // 상태 표시줄 영역 배경(웹 헤더와 같은 흰색)
   loading: {
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",

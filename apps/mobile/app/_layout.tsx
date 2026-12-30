@@ -3,6 +3,7 @@ import "react-native-url-polyfill/auto";
 
 import { useEffect, useState } from "react";
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { initializeKakaoSDK } from "@react-native-kakao/core";
 import { configureTokenStorage, hydrateAuth } from "@booktalk/api-client";
 import { secureTokenStorage } from "../lib/tokenStorage";
@@ -31,5 +32,11 @@ export default function RootLayout() {
   if (!ready) return null;
 
   // (tabs) 그룹이 네이티브 탭바를, login은 탭 밖 전체화면으로 렌더된다.
-  return <Stack screenOptions={{ headerShown: false }} />;
+  // 화면 배경이 항상 흰색이라, 다크 모드에서도 상태 표시줄 글자를 어둡게 고정한다.
+  return (
+    <>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShown: false }} />
+    </>
+  );
 }
