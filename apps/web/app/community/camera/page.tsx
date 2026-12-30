@@ -75,7 +75,9 @@ function CameraCaptureInner() {
           throw new Error("이 브라우저에서는 카메라를 사용할 수 없어요.");
         }
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: mode },
+          // 해상도를 지정하지 않으면 브라우저가 보통 640×480으로 열어 사진이 흐려진다.
+          // ideal이라 지원하지 않는 기기에서는 가능한 해상도로 열린다.
+          video: { facingMode: mode, width: { ideal: 1920 }, height: { ideal: 1440 } },
           audio: false,
         });
         streamRef.current = stream;
