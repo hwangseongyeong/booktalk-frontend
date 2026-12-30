@@ -20,6 +20,8 @@ import {
   formatDot,
 } from "../../../components/bookmate-sheets";
 
+import { ReportSheet, type ReportTarget } from "../../../components/report-sheet";
+
 const VISIBLE_MEMBERS = 3;
 const GRAY_BAND = <div className="h-2 bg-[#F4F4F4]" />;
 
@@ -77,6 +79,21 @@ export default function MeetingDetailPage() {
   const [hostConfirmOpen, setHostConfirmOpen] = useState(false);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  // 신고 · 차단: 나를 뺀 멤버에게만 버튼을 보인다
+  const [myUserId, setMyUserId] = useState<number | null>(null);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [blockedIds, setBlockedIds] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    apiClient.getMyProfile().then((me) => { if (!cancelled) setMyUserId(me.id); }, () => {});
+    apiClient.getBlockedUsers().then(
+      (list) => { if (!cancelled) setBlockedIds(new Set(list.map((u) => u.userId))); },
+      () => {},
+    );
+    return () => { cancelled = true; };
+  }, [ready]);
 
   useEffect(() => {
     if (!ready) return;
@@ -220,7 +237,22 @@ export default function MeetingDetailPage() {
             </div>
             <div className="mt-4 flex flex-col gap-3">
               {visibleMembers.map((m) => (
-                <MemberRow key={m.userId} member={m} isHost={m.userId === hostId} />
+                <MemberRow
+                  key={m.userId}
+                  member={m}
+                  isHost={m.userId === hostId}
+                  extra={
+                    myUserId != null && m.userId !== myUserId ? (
+                      <button
+                        type="button"
+                        onClick={() => setReportTarget({ userId: m.userId, nickname: m.nickname })}
+                        className="ml-auto shrink-0 whitespace-nowrap text-xs text-gray-400"
+                      >
+                        {blockedIds.has(m.userId) ? "차단함 · 신고" : "신고 · 차단"}
+                      </button>
+                    ) : undefined
+                  }
+                />
               ))}
             </div>
             {members.length > VISIBLE_MEMBERS && (
@@ -301,6 +333,17 @@ export default function MeetingDetailPage() {
                 <p className="py-2 text-center text-sm text-gray-400">정원이 가득 찼어요.</p>
               )}
             </div>
+          )}
+
+          {/* 신고 · 차단 */}
+          {reportTarget && (
+            <ReportSheet
+              key={reportTarget.userId}
+              target={reportTarget}
+              blocked={blockedIds.has(reportTarget.userId)}
+              onClose={() => setReportTarget(null)}
+              onBlocked={(userId) => setBlockedIds((prev) => new Set(prev).add(userId))}
+            />
           )}
 
           {/* 친구 초대하기 */}

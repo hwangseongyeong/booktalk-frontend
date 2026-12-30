@@ -136,6 +136,7 @@ export default function MyPage() {
           right={<Stars />}
           description={notice ?? undefined}
         />
+        <MenuRow href="/my/blocks" label="차단한 사용자" />
         <MenuRow href="/terms" label="이용약관" />
         <MenuRow href="/privacy" label="개인정보처리방침" />
         <MenuRow label="로그아웃" onClick={handleLogout} chevron={false} />

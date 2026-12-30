@@ -459,7 +459,34 @@ async function request<T>(path: string, options?: RequestInit, retry = true): Pr
   return body.data;
 }
 
+// ---------- 신고 · 차단 ----------
+export type ReportReason = "ABUSE" | "SEXUAL" | "SPAM" | "PRIVACY" | "COPYRIGHT" | "OTHER";
+export type BlockedUser = {
+  userId: number;
+  nickname: string;
+  profileImageUrl: string | null;
+  profileColor: string | null;
+  blockedAt: string;
+};
+
 // ---------- 어드민 타입 ----------
+export type AdminReportItem = {
+  id: number;
+  reporterId: number;
+  reporterNickname: string;
+  targetUserId: number;
+  targetNickname: string;
+  meetingId: number | null;
+  /** null이면 사용자 신고 */
+  messageId: number | null;
+  reason: ReportReason;
+  detail: string | null;
+  /** 신고 시점의 메시지 내용 */
+  content: string | null;
+  attachmentUrl: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+};
 export type AdminMetrics = {
   totalUsers: number;
   newUsersToday: number;
@@ -823,6 +850,17 @@ export const apiClient = {
   markMeetingNotificationsRead: (meetingId: number) =>
     request<void>(`/notifications/meetings/${meetingId}/read`, { method: "POST" }),
 
+  // ---------- 신고 · 차단 ----------
+  /** 신고. messageId가 있으면 메시지 신고, 없으면 targetUserId 사용자 신고 */
+  createReport: (payload: { messageId?: number; targetUserId?: number; reason: ReportReason; detail?: string }) =>
+    request<void>("/reports", { method: "POST", body: JSON.stringify(payload) }),
+
+  /** 내가 차단한 사용자 목록 */
+  getBlockedUsers: () => request<BlockedUser[]>("/blocks"),
+  /** 차단. 상대의 채팅 메시지와 알림이 나에게 보이지 않는다 */
+  blockUser: (userId: number) => request<void>(`/blocks/${userId}`, { method: "POST" }),
+  unblockUser: (userId: number) => request<void>(`/blocks/${userId}`, { method: "DELETE" }),
+
   // ---------- 어드민 (ADMIN 역할 전용. 비-관리자는 403) ----------
   getAdminMetrics: () => request<AdminMetrics>("/admin/metrics"),
 
@@ -842,6 +880,11 @@ export const apiClient = {
   getAdminMeetingMessages: (meetingId: number) =>
     request<AdminChatMessageItem[]>(`/admin/meetings/${meetingId}/messages`),
   deleteAdminChatMessage: (id: number) => request<void>(`/admin/chat-messages/${id}`, { method: "DELETE" }),
+  getAdminReports: (includeResolved = false, page = 0, size = 20) =>
+    request<AdminPageResult<AdminReportItem>>(
+      `/admin/reports?includeResolved=${includeResolved}&page=${page}&size=${size}`
+    ),
+  resolveAdminReport: (id: number) => request<void>(`/admin/reports/${id}/resolve`, { method: "PATCH" }),
   getAdminFeedbacks: (page = 0, size = 20) =>
     request<AdminPageResult<AdminFeedbackItem>>(`/admin/feedbacks?page=${page}&size=${size}`),
 };

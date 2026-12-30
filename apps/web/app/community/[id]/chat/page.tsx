@@ -19,6 +19,7 @@ import { markMessagesSeen } from "../../../../lib/chatSeen";
 import { Avatar } from "../../../../components/ui";
 import { MeetingCover } from "../../../../components/community";
 import { InviteSheet, formatDot } from "../../../../components/bookmate-sheets";
+import { ReportSheet, type ReportTarget } from "../../../../components/report-sheet";
 import { BubbleIcon, PaperPlaneIcon } from "../../../../components/icons";
 
 type ChatHeaderInfo = {
@@ -313,6 +314,14 @@ export default function MeetingChatPage() {
   // 내 메시지를 길게 누르면 뜨는 복사·삭제 메뉴(카카오톡처럼)
   const [actionFor, setActionFor] = useState<MeetingChatMessage | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // 신고·차단 시트의 대상(없으면 닫힘)
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  // 차단한 사용자. 목록은 서버가 걸러 주지만 WebSocket은 모두에게 오므로 화면에서도 거른다.
+  const [blockedIds, setBlockedIds] = useState<Set<number>>(new Set());
+  const visibleMessages = useMemo(
+    () => (blockedIds.size === 0 ? messages : messages.filter((m) => isSystem(m) || !blockedIds.has(m.senderId))),
+    [messages, blockedIds],
+  );
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressFired = useRef(false);
 
@@ -495,6 +504,16 @@ export default function MeetingChatPage() {
     return () => { cancelled = true; };
   }, [ready, meetingId, lastSystemId]);
 
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    apiClient.getBlockedUsers().then(
+      (list) => { if (!cancelled) setBlockedIds(new Set(list.map((u) => u.userId))); },
+      () => {},
+    );
+    return () => { cancelled = true; };
+  }, [ready]);
+
   // 최초 로드
   useEffect(() => {
     if (!ready) return;
@@ -586,8 +605,8 @@ export default function MeetingChatPage() {
   }, [ready, error, meetingId]);
 
   // 새 메시지가 오면 맨 아래로 스크롤. 리액션만 바뀐 경우(길이 동일)는 스크롤하지 않는다.
-  const messageCount = messages.length;
-  const lastMessageId = messages[messages.length - 1]?.id;
+  const messageCount = visibleMessages.length;
+  const lastMessageId = visibleMessages[visibleMessages.length - 1]?.id;
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messageCount, lastMessageId]);
@@ -770,7 +789,7 @@ export default function MeetingChatPage() {
           <p className="py-10 text-center text-sm text-gray-400">불러오는 중...</p>
         ) : error ? (
           <p className="py-10 text-center text-sm text-red-600">{error}</p>
-        ) : messages.length === 0 ? (
+        ) : visibleMessages.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
             <BubbleIcon size={56} className="text-gray-300" />
             <p className="text-sm font-medium text-gray-400">
@@ -780,9 +799,9 @@ export default function MeetingChatPage() {
             </p>
           </div>
         ) : (
-          messages.map((m, i) => {
-            const prev = messages[i - 1];
-            const next = messages[i + 1];
+          visibleMessages.map((m, i) => {
+            const prev = visibleMessages[i - 1];
+            const next = visibleMessages[i + 1];
             const d = new Date(m.createdAt);
             const showDate = !prev || !sameDay(new Date(prev.createdAt), d);
             // 다음 책 구분선 앞뒤로는 말풍선 묶음을 끊는다
@@ -884,7 +903,7 @@ export default function MeetingChatPage() {
                         <p className="mb-1 ml-1 text-sm font-bold text-gray-900">{m.senderNickname}</p>
                       )}
                       <div className="relative flex items-end gap-1.5">
-                        {/* 길게 누르면 리액션 이모지 선택 + 복사(카카오톡처럼) */}
+                        {/* 길게 누르면 리액션 이모지 선택 + 복사 · 신고(카카오톡처럼) */}
                         <div
                           {...longPressHandlers(() => {
                             setActionFor(null);
@@ -898,7 +917,7 @@ export default function MeetingChatPage() {
                         {endOfGroup && (
                           <span className="mb-0.5 shrink-0 text-[10px] text-gray-400">{formatTime(m.createdAt)}</span>
                         )}
-                        {/* 리액션 이모지 피커 + 복사 */}
+                        {/* 리액션 이모지 피커 + 복사 · 신고 */}
                         {reactingTo === m.id && (
                           <div className="absolute bottom-full left-0 z-10 mb-1 flex items-center gap-0.5 rounded-full border border-gray-200 bg-white px-1.5 py-1 shadow-lg">
                             {REACTION_EMOJIS.map((emoji) => {
@@ -934,6 +953,16 @@ export default function MeetingChatPage() {
                                 </button>
                               </>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReactingTo(null);
+                                setReportTarget({ userId: m.senderId, nickname: m.senderNickname, messageId: m.id });
+                              }}
+                              className="h-8 shrink-0 whitespace-nowrap rounded-full px-2.5 text-sm font-medium text-red-600 transition-colors hover:bg-gray-100"
+                            >
+                              신고
+                            </button>
                           </div>
                         )}
                       </div>
@@ -988,6 +1017,19 @@ export default function MeetingChatPage() {
             </button>
           </div>
         </div>
+      )}
+
+      {/* 신고 · 차단 */}
+      {reportTarget && (
+        <ReportSheet
+          key={`${reportTarget.userId}-${reportTarget.messageId}`}
+          target={reportTarget}
+          onClose={() => setReportTarget(null)}
+          onBlocked={(userId) => {
+            setBlockedIds((prev) => new Set(prev).add(userId));
+            showToast("차단했어요");
+          }}
+        />
       )}
 
       {toast && (
